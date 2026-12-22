@@ -1,5 +1,5 @@
 import { CheckCircle2, FlaskConical, RotateCcw, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { KPS_SCENARIOS } from '../../data/formulas';
 import type { FormLevel } from '../../types/science';
@@ -21,9 +21,13 @@ function shuffleOptions(options: string[], seedStr: string): string[] {
 }
 
 export function KpsTrainer() {
-  const { prefs } = useApp();
-  const [formFilter, setFormFilter] = useState<'all' | FormLevel>('all');
+  const { prefs, setSelectedForm } = useApp();
+  const [formFilter, setFormFilter] = useState<'all' | FormLevel>(prefs.selectedForm);
   const [selectedId, setSelectedId] = useState<string>(KPS_SCENARIOS[0]?.id ?? '');
+
+  useEffect(() => {
+    setFormFilter(prefs.selectedForm);
+  }, [prefs.selectedForm]);
   const [pmPick, setPmPick] = useState<string>('');
   const [pbPick, setPbPick] = useState<string>('');
   const [pdPick, setPdPick] = useState<string>('');
@@ -161,7 +165,10 @@ export function KpsTrainer() {
               <button
                 key={String(lvl)}
                 type="button"
-                onClick={() => setFormFilter(lvl)}
+                onClick={() => {
+                  setFormFilter(lvl);
+                  setSelectedForm(lvl);
+                }}
                 className="rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-muted)',

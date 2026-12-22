@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Layers, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { allChapters } from '../../data';
 import type { FlashcardConfidence, FormLevel } from '../../types/science';
@@ -16,11 +16,17 @@ interface FlashcardItem {
 }
 
 export function FlashcardDeck() {
-  const { prefs, progress, rateFlashcard } = useApp();
-  const [formFilter, setFormFilter] = useState<'all' | FormLevel>('all');
+  const { prefs, progress, rateFlashcard, setSelectedForm } = useApp();
+  const [formFilter, setFormFilter] = useState<'all' | FormLevel>(prefs.selectedForm);
   const [onlyHard, setOnlyHard] = useState(false);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+
+  useEffect(() => {
+    setFormFilter(prefs.selectedForm);
+    setIndex(0);
+    setFlipped(false);
+  }, [prefs.selectedForm]);
 
   const allCards = useMemo<FlashcardItem[]>(() => {
     const items: FlashcardItem[] = [];
@@ -94,6 +100,7 @@ export function FlashcardDeck() {
                 type="button"
                 onClick={() => {
                   setFormFilter(lvl);
+                  setSelectedForm(lvl);
                   setIndex(0);
                   setFlipped(false);
                 }}

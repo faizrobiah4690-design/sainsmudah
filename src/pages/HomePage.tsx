@@ -12,19 +12,24 @@ import {
   FlaskConical,
   Gamepad2,
   Layers,
+  PlayCircle,
   ShieldCheck,
   Sparkles,
   Swords,
   Target,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LAB_METADATA } from '../components/labs/LabRegistry';
 import { SainsBotAvatar } from '../components/learning/SainsBotDrawer';
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters, getChapterById } from '../data';
 import { FEATURED_HOME_BROLL_IDS, getChapterMedia } from '../data/chapterMedia';
+import { ALL_YOUTUBE_VIDEOS } from '../data/youtubeVideos';
 import { computeFormAverage } from '../lib/mastery';
+import type { FormLevel } from '../types/science';
 
 const FORM_CARDS = [
   {
@@ -67,8 +72,17 @@ const STUDENT_FEATURES = [
     soft: 'var(--accent-primary-soft)',
   },
   {
+    title: 'Video YouTube Mengikut Subtopik',
+    desc: `${ALL_YOUTUBE_VIDEOS.length} video pilihan BM KSSM dan animasi visual antarabangsa dengan sari kata CC serta mod jimat RAM.`,
+    to: '/video',
+    cta: `Tonton ${ALL_YOUTUBE_VIDEOS.length} Video`,
+    icon: PlayCircle,
+    accent: 'var(--theme-f3)',
+    soft: 'var(--theme-f3-soft)',
+  },
+  {
     title: 'Arked 7 Permainan Sains (77 Level)',
-    desc: 'Main Super Mario Sains, Blaster, Pertahanan Imun, Prisma Laser, Alkimia, Pelari Kuantum & Orbit.',
+    desc: 'Main Super Sains Bros, Blaster, Pertahanan Imun, Prisma Laser, Alkimia, Pelari Kuantum & Orbit.',
     to: '/permainan',
     cta: 'Main Permainan Arked',
     icon: Gamepad2,
@@ -94,7 +108,7 @@ const STUDENT_FEATURES = [
     soft: 'var(--theme-f3-soft)',
   },
   {
-    title: 'Simulator UASA Rasmi',
+    title: 'Simulator Latihan UASA',
     desc: 'Latihan Bahagian A, B dan C lengkap dengan pemasa serta kiraan Gred A (82% ke atas).',
     to: '/uasa',
     cta: 'Cuba Kertas UASA',
@@ -123,10 +137,19 @@ const STUDENT_FEATURES = [
 ];
 
 export function HomePage() {
-  const { progress, openBot } = useApp();
+  const { prefs, progress, openBot, setSelectedForm } = useApp();
   const [heroTab, setHeroTab] = useState<'lab' | 'dashboard'>('lab');
   const [mass, setMass] = useState(80);
   const [volume, setVolume] = useState(100);
+
+  const totalQuestions = allChapters.reduce((sum, ch) => sum + ch.questions.length, 0);
+  const labCount = Object.keys(LAB_METADATA).length;
+  const formChoices: Array<{ value: FormLevel | 'all'; label: string }> = [
+    { value: 'all', label: 'Semua' },
+    { value: 1, label: 'Tingkatan 1' },
+    { value: 2, label: 'Tingkatan 2' },
+    { value: 3, label: 'Tingkatan 3' },
+  ];
 
   const density = volume > 0 ? mass / volume : 0;
   const floats = density <= 1.0;
@@ -157,9 +180,59 @@ export function HomePage() {
               className="max-w-xl text-base leading-relaxed sm:text-lg"
               style={{ color: 'var(--ink-secondary)' }}
             >
-              Aplikasi pembelajaran percuma untuk pelajar lemah faham Sains melalui nota lengkap,
-              16 makmal maya, slot interaktif setiap bab, dan latihan format rasmi UASA.
+              Aplikasi pembelajaran percuma untuk membantu pelajar faham Sains melalui nota lengkap,{' '}
+              {labCount} makmal maya, {totalQuestions} soalan latihan, dan simulator format latihan UASA.
             </p>
+
+            <div
+              className="rounded-2xl border p-3.5"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                  Pilih Tingkatan Anda
+                </span>
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                  Disimpan automatik di peranti ini
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {formChoices.map((choice) => {
+                  const active = prefs.selectedForm === choice.value;
+                  return (
+                    <button
+                      key={String(choice.value)}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedForm(choice.value)}
+                      className="min-h-[44px] rounded-xl border px-3 py-2 text-xs font-extrabold transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-canvas)',
+                        borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        color: active ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
+                      }}
+                    >
+                      {choice.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {prefs.selectedForm === 'all' && (
+                <p
+                  className="mt-2.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-gold-soft)',
+                    borderColor: 'var(--accent-gold)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  Tip: Pilih Tingkatan 1, 2, atau 3 supaya setiap bahagian ditapis mengikut tahap pelajar.
+                </p>
+              )}
+            </div>
 
             <div className="grid gap-2.5 sm:grid-cols-3">
               <div
@@ -182,7 +255,7 @@ export function HomePage() {
                 }}
               >
                 <Layers className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-                <span>{allChapters.length || 32} Bab &amp; 16 Makmal</span>
+                <span>{allChapters.length} Bab &amp; {labCount} Makmal</span>
               </div>
               <div
                 className="flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-bold"
@@ -193,12 +266,12 @@ export function HomePage() {
                 }}
               >
                 <ShieldCheck className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-                <span>Percuma Tanpa Akaun</span>
+                <span>{totalQuestions} Soalan Percuma</span>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link to="/kurikulum" className="pill-cta px-6 py-3 text-sm">
+              <Link to="/kurikulum" className="pill-cta min-h-[44px] px-6 py-3 text-sm">
                 <span>Mula Belajar Percuma</span>
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -207,7 +280,7 @@ export function HomePage() {
 
               <Link
                 to="/diagnostik"
-                className="inline-flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-bold transition-colors"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 py-3 text-sm font-bold transition-colors"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-strong)',
@@ -215,7 +288,7 @@ export function HomePage() {
                 }}
               >
                 <Compass className="h-4 w-4" aria-hidden="true" />
-                <span>Ujian Diagnostik 2 Minit</span>
+                <span>Ujian Diagnostik Kendiri</span>
               </Link>
             </div>
           </div>
@@ -567,7 +640,7 @@ export function HomePage() {
               Ciri Lengkap Untuk Pelajar Capai Skor A
             </h2>
             <p className="mx-auto mt-1.5 max-w-2xl text-sm" style={{ color: 'var(--ink-secondary)' }}>
-              Tujuh mod pembelajaran interaktif yang saling melengkapi daripada pemahaman asas hingga persediaan kertas peperiksaan sebenar.
+              Lapan mod pembelajaran interaktif yang saling melengkapi daripada pemahaman asas hingga persediaan kertas peperiksaan sebenar.
             </p>
           </div>
 
@@ -619,7 +692,7 @@ export function HomePage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-3">
           <div
             className="flex flex-col justify-between rounded-3xl border p-6 sm:p-7"
             style={{
@@ -632,16 +705,51 @@ export function HomePage() {
                 <Compass className="h-4 w-4" aria-hidden="true" />
                 <span>Pelan Pemulihan Pintar</span>
               </div>
-              <h2 className="text-xl font-extrabold sm:text-2xl" style={{ color: 'var(--ink-primary)' }}>
-                Tak Pasti Bab Mana Paling Lemah?
+              <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                Tak Pasti Bab Mana Perlu Diulang?
               </h2>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                Ambil Ujian Diagnostik 12 soalan dalam masa 2 minit untuk menjana Pelan Selamatkan Gred A khusus untuk bab yang perlu dibaiki dahulu.
+                Ambil Ujian Diagnostik Kendiri tanpa had masa. Pilih tingkatan anda dan guna butang &quot;Saya belum tahu&quot; bila perlu.
               </p>
             </div>
             <div className="mt-5">
-              <Link to="/diagnostik" className="pill-cta px-5 py-2.5 text-xs">
-                <span>Mula Diagnostik Sekarang</span>
+              <Link to="/diagnostik" className="pill-cta min-h-[44px] px-5 py-2.5 text-xs">
+                <span>Mula Diagnostik Kendiri</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div
+            className="flex flex-col justify-between rounded-3xl border p-6 sm:p-7"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                <Users className="h-4 w-4" aria-hidden="true" />
+                <span>Untuk Ibu Bapa &amp; Guru</span>
+              </div>
+              <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                Panduan 7 Langkah &amp; Privasi
+              </h2>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                Ketahui urutan belajar santai untuk anak, dasar privasi tanpa akaun, soalan lazim, serta cara lapor ralat tanpa data peribadi.
+              </p>
+            </div>
+            <div className="mt-5">
+              <Link
+                to="/info"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 py-2.5 text-xs font-extrabold transition-colors"
+                style={{
+                  backgroundColor: 'var(--accent-primary-soft)',
+                  borderColor: 'var(--accent-primary)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                <span>Buka Panduan Ibu Bapa</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
@@ -661,22 +769,22 @@ export function HomePage() {
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Pembantu Belajar Segera</span>
                 </div>
-                <h2 className="text-xl font-extrabold sm:text-2xl">
+                <h2 className="text-xl font-extrabold">
                   Tanya SainsBot Bila-Bila Masa
                 </h2>
                 <p className="text-sm leading-relaxed opacity-90">
-                  Taip sebarang istilah Sains KSSM, formula, atau cara jawab PM, PB &amp; PD untuk mendapat analogi mudah serta pautan bab terus.
+                  Taip istilah Sains KSSM, formula, atau soalan PM, PB &amp; PD untuk mendapat analogi mudah serta pautan bab terus.
                 </p>
               </div>
               <div className="shrink-0">
-                <SainsBotAvatar size={56} />
+                <SainsBotAvatar size={52} />
               </div>
             </div>
             <div className="mt-5">
               <button
                 type="button"
                 onClick={() => openBot('Tips Skor A UASA')}
-                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold transition-transform hover:-translate-y-0.5"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold transition-transform hover:-translate-y-0.5"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
                   color: 'var(--accent-bot-ink)',

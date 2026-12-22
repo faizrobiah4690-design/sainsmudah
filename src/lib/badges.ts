@@ -1,4 +1,4 @@
-import { computeChapterMastery, computeFormAverage } from './mastery';
+import { computeChapterMastery, computeFormAverage, hasChapterAttempt } from './mastery';
 import type { BadgeDefinition, Chapter, EarnedBadge, UserProgress } from '../types/science';
 
 export const BADGE_DEFINITIONS: BadgeDefinition[] = [
@@ -55,7 +55,7 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     id: 'diagnostic-done',
     title: 'Pejuang Diagnostik',
     titleEn: 'Diagnostic Explorer',
-    description: 'Lengkapkan Ujian Diagnostik 2 Minit untuk kenal pasti bab lemah.',
+    description: 'Lengkapkan Ujian Diagnostik Kendiri untuk kenal pasti bab perlu diulang kaji.',
     category: 'uasa',
   },
   {
@@ -208,6 +208,8 @@ export interface ChapterMasteryItem {
 export interface ReportCardSummary {
   strongChapters: ChapterMasteryItem[];
   weakChapters: ChapterMasteryItem[];
+  attemptedChaptersCount: number;
+  unattemptedChaptersCount: number;
   totalCorrectQuizzes: number;
   totalLessonsRead: number;
   completedLabsCount: number;
@@ -219,10 +221,23 @@ export function getReportCardSummary(
   progress: UserProgress,
   chapters: Chapter[],
 ): ReportCardSummary {
+  const flaggedWeakIds = new Set<string>(progress.diagnosticWeakIds);
+  for (const attempt of progress.uasaHistory) {
+    for (const id of attempt.weakChapterIds) {
+      flaggedWeakIds.add(id);
+    }
+  }
+
   const items: ChapterMasteryItem[] = chapters.map((chapter) => ({
     chapter,
     mastery: computeChapterMastery(progress.chapters[chapter.id], chapter),
   }));
+
+  const attemptedChaptersCount = chapters.reduce(
+    (count, chapter) => (hasChapterAttempt(progress.chapters[chapter.id]) ? count + 1 : count),
+    0,
+  );
+  const unattemptedChaptersCount = Math.max(0, chapters.length - attemptedChaptersCount);
 
   const strongChapters = items
     .filter((item) => item.mastery >= 70)
@@ -230,7 +245,11 @@ export function getReportCardSummary(
     .slice(0, 6);
 
   const weakChapters = items
-    .filter((item) => item.mastery < 60)
+    .filter((item) => {
+      const flagged = flaggedWeakIds.has(item.chapter.id);
+      const attempted = hasChapterAttempt(progress.chapters[item.chapter.id]);
+      return flagged || (attempted && item.mastery < 60);
+    })
     .sort((a, b) => a.mastery - b.mastery)
     .slice(0, 6);
 
@@ -261,6 +280,8 @@ export function getReportCardSummary(
   return {
     strongChapters,
     weakChapters,
+    attemptedChaptersCount,
+    unattemptedChaptersCount,
     totalCorrectQuizzes,
     totalLessonsRead,
     completedLabsCount,

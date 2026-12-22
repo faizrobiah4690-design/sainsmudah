@@ -312,6 +312,9 @@ export function ImunKubuGame(props: GameEngineProps) {
   const [pulseCd, setPulseCd] = useState(0);
   const [damageBoostPct, setDamageBoostPct] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [activeGate, setActiveGate] = useState<ScienceGateQuestion | null>(null);
   const [result, setResult] = useState<GameRunResult | null>(null);
 
@@ -498,22 +501,24 @@ export function ImunKubuGame(props: GameEngineProps) {
 
       if (st.ended || st.pausedByGate) return;
 
+      const simDt = dt * (relaxModeRef.current ? 0.75 : 1);
+
       if (st.bannerTimer > 0) st.bannerTimer = Math.max(0, st.bannerTimer - dt);
       if (st.pulseCooldown > 0) {
-        const nextCd = Math.max(0, st.pulseCooldown - dt);
+        const nextCd = Math.max(0, st.pulseCooldown - simDt);
         if (Math.ceil(nextCd) !== Math.ceil(st.pulseCooldown)) {
           setPulseCd(Math.ceil(nextCd));
         }
         st.pulseCooldown = nextCd;
       }
       if (st.pulseRing > 0) {
-        st.pulseRing += dt * 760;
+        st.pulseRing += simDt * 760;
         if (st.pulseRing > GAME_WIDTH) st.pulseRing = 0;
       }
 
       // Spawn pathogens
       if (st.toSpawn > 0) {
-        st.spawnTimer -= dt;
+        st.spawnTimer -= simDt;
         if (st.spawnTimer <= 0) {
           st.spawnTimer = Math.max(0.65, 1.35 / diff.speed);
           const isBoss = st.wave === st.totalWaves && st.toSpawn === 1;
@@ -585,7 +590,7 @@ export function ImunKubuGame(props: GameEngineProps) {
       for (let i = st.enemies.length - 1; i >= 0; i -= 1) {
         const e = st.enemies[i];
         if (e.slowTimer > 0) {
-          e.slowTimer = Math.max(0, e.slowTimer - dt);
+          e.slowTimer = Math.max(0, e.slowTimer - simDt);
           if (e.slowTimer === 0) e.slowFactor = 1;
         }
         const nextPt = st.path[e.pathIdx + 1];
@@ -605,7 +610,7 @@ export function ImunKubuGame(props: GameEngineProps) {
         const dx = nextPt.x - e.x;
         const dy = nextPt.y - e.y;
         const dist = Math.hypot(dx, dy);
-        const step = e.speed * e.slowFactor * dt;
+        const step = e.speed * e.slowFactor * simDt;
         if (dist <= step) {
           e.x = nextPt.x;
           e.y = nextPt.y;
@@ -620,9 +625,9 @@ export function ImunKubuGame(props: GameEngineProps) {
       for (const pad of st.pads) {
         const t = pad.tower;
         if (!t) continue;
-        if (t.beamTimer > 0) t.beamTimer = Math.max(0, t.beamTimer - dt);
+        if (t.beamTimer > 0) t.beamTimer = Math.max(0, t.beamTimer - simDt);
         if (t.cooldown > 0) {
-          t.cooldown -= dt;
+          t.cooldown -= simDt;
           continue;
         }
         const spec = TOWER_SPECS[t.kind];
@@ -684,7 +689,7 @@ export function ImunKubuGame(props: GameEngineProps) {
         const dx = pr.tx - pr.x;
         const dy = pr.ty - pr.y;
         const d = Math.hypot(dx, dy);
-        const step = pr.speed * dt;
+        const step = pr.speed * simDt;
         if (d <= step + 8) {
           st.projectiles.splice(i, 1);
           const hitColor =
@@ -735,6 +740,11 @@ export function ImunKubuGame(props: GameEngineProps) {
       const st = stateRef.current;
       const pal = readGamePalette();
       const biome = getBiomeColors(level.biomeKey, pal);
+      const isDark =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-theme') === 'dark';
+      const hudLight = isDark ? pal.ink : pal.panel;
+      const hudDark = isDark ? pal.space : pal.ink;
 
       // Arena backdrop
       const grad = ctx.createLinearGradient(0, 0, 0, height);
@@ -829,7 +839,7 @@ export function ImunKubuGame(props: GameEngineProps) {
             ctx.lineTo(pad.tower.targetX, pad.tower.targetY);
             ctx.stroke();
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = pal.bgSurface;
+            ctx.strokeStyle = hudLight;
             ctx.lineWidth = 2;
             ctx.stroke();
           }
@@ -887,12 +897,12 @@ export function ImunKubuGame(props: GameEngineProps) {
         ctx.beginPath();
         ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = pal.ink;
+        ctx.strokeStyle = hudDark;
         ctx.lineWidth = 1.8;
         ctx.stroke();
         // HP bar
         const bw = r * 2.2;
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = hudDark;
         ctx.fillRect(e.x - bw * 0.5, e.y - r - 8, bw, 4);
         ctx.fillStyle = pal.emerald;
         ctx.fillRect(e.x - bw * 0.5, e.y - r - 8, Math.max(0, bw * (e.hp / e.maxHp)), 4);
@@ -916,9 +926,9 @@ export function ImunKubuGame(props: GameEngineProps) {
       // Particles
       poolRef.current.draw(ctx);
 
-      // Top HUD pill inside canvas
-      ctx.fillStyle = pal.bgSurface;
-      ctx.globalAlpha = 0.92;
+      // Top HUD pill inside canvas (translucent dark backing for both themes)
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.82;
       ctx.beginPath();
       ctx.roundRect(14, 10, 310, 30, 12);
       ctx.fill();
@@ -926,7 +936,7 @@ export function ImunKubuGame(props: GameEngineProps) {
       ctx.strokeStyle = pal.accentPrimary;
       ctx.lineWidth = 1.8;
       ctx.stroke();
-      ctx.fillStyle = pal.inkPrimary;
+      ctx.fillStyle = hudLight;
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -938,11 +948,14 @@ export function ImunKubuGame(props: GameEngineProps) {
 
       if (st.bannerTimer > 0 && st.bannerText) {
         ctx.globalAlpha = Math.min(1, st.bannerTimer);
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = pal.space;
         ctx.beginPath();
-        ctx.roundRect(width * 0.5 - 190, height - 34, 380, 24, 10);
+        ctx.roundRect(width * 0.5 - 196, height - 34, 392, 24, 10);
         ctx.fill();
-        ctx.fillStyle = pal.inkOnAccent;
+        ctx.strokeStyle = pal.accentPrimary;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = hudLight;
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(st.bannerText, width * 0.5, height - 22);
@@ -965,6 +978,8 @@ export function ImunKubuGame(props: GameEngineProps) {
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={lives}
       combo={combo}
@@ -1012,7 +1027,7 @@ export function ImunKubuGame(props: GameEngineProps) {
                 key={kind}
                 type="button"
                 onClick={() => setSelectedTower(kind)}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
                   color: active ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
@@ -1030,7 +1045,7 @@ export function ImunKubuGame(props: GameEngineProps) {
             type="button"
             disabled={pulseCd > 0}
             onClick={triggerImmunePulse}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-45"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-45"
             style={{
               backgroundColor: pulseCd === 0 ? 'var(--theme-f2)' : 'var(--bg-surface)',
               color: pulseCd === 0 ? 'var(--ink-on-accent)' : 'var(--ink-muted)',

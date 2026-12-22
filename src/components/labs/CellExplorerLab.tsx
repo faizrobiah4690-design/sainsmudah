@@ -245,8 +245,9 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                 width="364"
                 height="272"
                 rx="28"
-                fill="#166534"
-                stroke={isSel('dinding') ? 'var(--accent-gold)' : '#14532d'}
+                fill="var(--theme-f1)"
+                fillOpacity="0.28"
+                stroke={isSel('dinding') ? 'var(--accent-gold)' : 'var(--theme-f1)'}
                 strokeWidth={isSel('dinding') ? 5 : 3}
                 className="cursor-pointer"
                 onClick={() => handleSelectOrganelle('dinding')}
@@ -258,8 +259,8 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                 width="332"
                 height="240"
                 rx="20"
-                fill="#dcfce7"
-                stroke={isSel('membran') ? 'var(--accent-primary)' : '#22c55e'}
+                fill="var(--theme-f1-soft)"
+                stroke={isSel('membran') ? 'var(--accent-primary)' : 'var(--accent-forest)'}
                 strokeWidth={isSel('membran') ? 5 : 3}
                 className="cursor-pointer"
                 onClick={() => handleSelectOrganelle('membran')}
@@ -271,7 +272,7 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                 width="320"
                 height="228"
                 rx="16"
-                fill="#bbf7d0"
+                fill="var(--bg-mint)"
                 stroke={isSel('sitoplasma') ? 'var(--accent-primary)' : 'transparent'}
                 strokeWidth={isSel('sitoplasma') ? 3 : 0}
                 className="cursor-pointer"
@@ -280,8 +281,8 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
               {/* Vakuol besar */}
               <path
                 d="M150,78 C215,65 290,78 295,140 C298,196 245,235 170,225 C120,218 118,165 130,115 C135,92 140,80 150,78 Z"
-                fill="#bae6fd"
-                stroke={isSel('vakuol') ? 'var(--accent-primary)' : '#0284c7'}
+                fill="var(--theme-f2-soft)"
+                stroke={isSel('vakuol') ? 'var(--accent-primary)' : 'var(--theme-f2)'}
                 strokeWidth={isSel('vakuol') ? 4.5 : 2}
                 className="cursor-pointer"
                 onClick={() => handleSelectOrganelle('vakuol')}
@@ -292,7 +293,7 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="700"
-                fill="#0c4a6e"
+                fill="var(--theme-f2)"
                 pointerEvents="none"
               >
                 Vakuol
@@ -307,18 +308,18 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                   cx="102"
                   cy="128"
                   r="34"
-                  fill="#a855f7"
-                  stroke={isSel('nukleus') ? 'var(--accent-gold)' : '#6b21a8'}
+                  fill="var(--accent-bot-soft)"
+                  stroke={isSel('nukleus') ? 'var(--accent-gold)' : 'var(--accent-bot)'}
                   strokeWidth={isSel('nukleus') ? 4.5 : 2.5}
                 />
-                <circle cx="102" cy="128" r="12" fill="#581c87" />
+                <circle cx="102" cy="128" r="12" fill="var(--accent-bot)" />
                 <text
                   x="102"
                   y="176"
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="700"
-                  fill="#3b0764"
+                  fill="var(--ink-primary)"
                 >
                   Nukleus
                 </text>
@@ -341,12 +342,12 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                     cy="0"
                     rx="24"
                     ry="13"
-                    fill="#15803d"
-                    stroke={isSel('kloroplas') ? 'var(--accent-gold)' : '#052e16'}
+                    fill="var(--theme-f1)"
+                    stroke={isSel('kloroplas') ? 'var(--accent-gold)' : 'var(--accent-forest)'}
                     strokeWidth={isSel('kloroplas') ? 3.5 : 1.5}
                   />
-                  <line x1="-14" y1="-3" x2="14" y2="-3" stroke="#86efac" strokeWidth="1.5" />
-                  <line x1="-14" y1="3" x2="14" y2="3" stroke="#86efac" strokeWidth="1.5" />
+                  <line x1="-14" y1="-3" x2="14" y2="-3" stroke="var(--theme-f1-soft)" strokeWidth="1.5" />
+                  <line x1="-14" y1="3" x2="14" y2="3" stroke="var(--theme-f1-soft)" strokeWidth="1.5" />
                 </g>
               ))}
 
@@ -366,14 +367,14 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                     cy="0"
                     rx="22"
                     ry="11"
-                    fill="#ea580c"
-                    stroke={isSel('mitokondria') ? 'var(--accent-gold)' : '#7c2d12'}
+                    fill="var(--theme-f3)"
+                    stroke={isSel('mitokondria') ? 'var(--accent-gold)' : 'var(--danger)'}
                     strokeWidth={isSel('mitokondria') ? 3.5 : 1.5}
                   />
                   <path
                     d="M-14,0 Q-9,-6 -4,0 T6,0 T14,0"
                     fill="none"
-                    stroke="#fed7aa"
+                    stroke="var(--bg-surface)"
                     strokeWidth="2"
                   />
                 </g>
@@ -394,8 +395,8 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
               {/* Membran Sel (organic oval) */}
               <path
                 d="M72,96 C115,44 265,36 334,88 C388,128 386,216 324,258 C258,298 122,292 74,244 C36,204 38,136 72,96 Z"
-                fill="#fde68a"
-                stroke={isSel('membran') ? 'var(--accent-primary)' : '#d97706'}
+                fill="var(--accent-gold-soft)"
+                stroke={isSel('membran') ? 'var(--accent-primary)' : 'var(--accent-gold)'}
                 strokeWidth={isSel('membran') ? 6 : 4}
                 className="cursor-pointer"
                 onClick={() => handleSelectOrganelle('membran')}
@@ -403,7 +404,8 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
               {/* Sitoplasma */}
               <path
                 d="M84,104 C122,56 260,50 322,96 C370,132 368,208 312,246 C252,282 130,278 86,236 C52,200 54,140 84,104 Z"
-                fill="#fef3c7"
+                fill="var(--bg-surface)"
+                fillOpacity="0.65"
                 stroke={isSel('sitoplasma') ? 'var(--accent-primary)' : 'transparent'}
                 strokeWidth={isSel('sitoplasma') ? 3 : 0}
                 className="cursor-pointer"
@@ -419,18 +421,18 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                   cx="208"
                   cy="160"
                   r="42"
-                  fill="#a855f7"
-                  stroke={isSel('nukleus') ? 'var(--accent-gold)' : '#6b21a8'}
+                  fill="var(--accent-bot-soft)"
+                  stroke={isSel('nukleus') ? 'var(--accent-gold)' : 'var(--accent-bot)'}
                   strokeWidth={isSel('nukleus') ? 5 : 2.5}
                 />
-                <circle cx="208" cy="160" r="15" fill="#581c87" />
+                <circle cx="208" cy="160" r="15" fill="var(--accent-bot)" />
                 <text
                   x="208"
                   y="216"
                   textAnchor="middle"
                   fontSize="12"
                   fontWeight="700"
-                  fill="#3b0764"
+                  fill="var(--ink-primary)"
                 >
                   Nukleus
                 </text>
@@ -453,14 +455,14 @@ export function CellExplorerLab({ dlpMode = false, onComplete }: CellExplorerLab
                     cy="0"
                     rx="25"
                     ry="12"
-                    fill="#ea580c"
-                    stroke={isSel('mitokondria') ? 'var(--accent-gold)' : '#7c2d12'}
+                    fill="var(--theme-f3)"
+                    stroke={isSel('mitokondria') ? 'var(--accent-gold)' : 'var(--danger)'}
                     strokeWidth={isSel('mitokondria') ? 4 : 2}
                   />
                   <path
                     d="M-16,0 Q-10,-7 -4,0 T8,0 T16,0"
                     fill="none"
-                    stroke="#fed7aa"
+                    stroke="var(--bg-surface)"
                     strokeWidth="2"
                   />
                 </g>

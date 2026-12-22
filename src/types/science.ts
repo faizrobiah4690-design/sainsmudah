@@ -135,9 +135,33 @@ export interface UasaAttempt {
 
 export type FlashcardConfidence = 'hard' | 'good' | 'easy';
 
+export type FontScale = 'normal' | 'large' | 'xlarge';
+
 export interface AppPreferences {
   dlpMode: boolean;
   theme: 'light' | 'dark';
+  selectedForm: FormLevel | 'all';
+  fontSize: FontScale;
+}
+
+export type ChapterMasteryStatus =
+  | 'belum-mula'
+  | 'perlu-ulang-kaji'
+  | 'sedang-belajar'
+  | 'dikuasai';
+
+export interface PbdEstimate {
+  level: 1 | 2 | 3 | 4 | 5 | 6;
+  label: string;
+  description: string;
+}
+
+export interface StudentProfile {
+  id: string;
+  name: string;
+  form: FormLevel | 'all';
+  progress: UserProgress;
+  updatedAt: string;
 }
 
 export type GameId =

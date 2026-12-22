@@ -1058,4 +1058,190 @@ export const DIAGNOSTIC_QUESTIONS: DiagnosticQuestion[] = [
     explanation:
       'Arus kerja I = P / V = 2400 / 240 = 10 A. Nilai fius mesti sedikit lebih tinggi daripada arus kerja supaya tidak putus semasa operasi biasa, iaitu 13 A.',
   },
+  {
+    id: 'diag-f1-5',
+    form: 1,
+    chapterId: 'f1-3',
+    prompt:
+      'Apabila cuaca sangat panas, bagaimanakah badan manusia menurunkan suhu badan melalui homeostasis?',
+    promptEn:
+      'When the weather is very hot, how does the human body lower its temperature through homeostasis?',
+    options: [
+      'Salur darah mengecut dan badan menggigil',
+      'Bulu roma menegak untuk memerangkap udara panas',
+      'Salur darah mengembang dan kelenjar peluh merembeskan peluh',
+      'Kadar metabolisme meningkat secara mendadak',
+    ],
+    correctIndex: 2,
+    explanation:
+      'Semasa panas, salur darah di bawah kulit mengembang untuk membebaskan lebih banyak haba dan peluh tersejat bagi menyejukkan permukaan kulit.',
+  },
+  {
+    id: 'diag-f1-6',
+    form: 1,
+    chapterId: 'f1-4',
+    prompt:
+      'Di manakah proses persenyawaan antara sperma dan ovum biasanya berlaku dalam sistem pembiakan wanita?',
+    promptEn:
+      'Where does fertilisation between a sperm and an ovum normally take place in the female reproductive system?',
+    options: ['Ovari', 'Tiub Falopio', 'Uterus', 'Faraj'],
+    correctIndex: 1,
+    explanation:
+      'Persenyawaan berlaku di dalam tiub Falopio sebelum zigot bergerak menuju ke uterus untuk proses penempelan.',
+  },
+  {
+    id: 'diag-f1-7',
+    form: 1,
+    chapterId: 'f1-6',
+    prompt:
+      'Ciri manakah yang BENAR tentang unsur logam dalam Jadual Berkala?',
+    promptEn:
+      'Which property is TRUE about metals in the Periodic Table?',
+    options: [
+      'Permukaan pudar dan rapuh apabila diketuk',
+      'Penebat haba dan penebat elektrik yang baik',
+      'Konduktor elektrik yang baik dan boleh ditempa',
+      'Mempunyai takat lebur yang sangat rendah pada suhu bilik',
+    ],
+    correctIndex: 2,
+    explanation:
+      'Logam pada amnya berkilat, boleh ditempa, mulur, serta merupakan konduktor haba dan elektrik yang baik.',
+  },
+  {
+    id: 'diag-f1-8',
+    form: 1,
+    chapterId: 'f1-7',
+    prompt:
+      'Gas manakah yang menyumbang kira-kira 78% daripada komposisi udara kering di atmosfera Bumi?',
+    promptEn:
+      'Which gas makes up approximately 78% of the composition of dry air in the Earth atmosphere?',
+    options: ['Oksigen', 'Karbon dioksida', 'Argon', 'Nitrogen'],
+    correctIndex: 3,
+    explanation:
+      'Udara terdiri daripada lebih kurang 78% nitrogen, 21% oksigen, 0.9% gas nadir, dan 0.03% karbon dioksida.',
+  },
+  {
+    id: 'diag-f2-5',
+    form: 2,
+    chapterId: 'f2-1',
+    prompt:
+      'Ciri utama yang membezakan haiwan vertebrata daripada invertebrata ialah...',
+    promptEn:
+      'The main feature that distinguishes vertebrates from invertebrates is...',
+    options: [
+      'Kebolehan hidup di dalam air sahaja',
+      'Kehadiran tulang belakang',
+      'Badan yang dilitupi cangkerang keras',
+      'Bilangan kaki melebihi tiga pasang',
+    ],
+    correctIndex: 1,
+    explanation:
+      'Vertebrata mempunyai tulang belakang (seperti ikan, amfibia, reptilia, burung dan mamalia), manakala invertebrata tidak mempunyai tulang belakang.',
+  },
+  {
+    id: 'diag-f2-6',
+    form: 2,
+    chapterId: 'f2-2',
+    prompt:
+      'Dalam rantai makanan: Padi -> Tikus -> Ular -> Helang. Apakah peranan tikus dalam ekosistem ini?',
+    promptEn:
+      'In the food chain: Paddy -> Rat -> Snake -> Eagle. What is the role of the rat in this ecosystem?',
+    options: [
+      'Pengeluar',
+      'Pengguna primer',
+      'Pengguna sekunder',
+      'Pengurai',
+    ],
+    correctIndex: 1,
+    explanation:
+      'Padi ialah pengeluar (tumbuhan). Tikus memakan padi secara langsung, maka tikus ialah pengguna primer.',
+  },
+  {
+    id: 'diag-f2-7',
+    form: 2,
+    chapterId: 'f2-5',
+    prompt:
+      'Faktor manakah yang PALING mempercepatkan kadar penyejatan air dari kain basah yang disidai?',
+    promptEn:
+      'Which factor speeds up the rate of water evaporation from wet clothes hung out to dry?',
+    options: [
+      'Kelembapan udara tinggi dan tiada angin',
+      'Suhu rendah dan kain dilipat rapat',
+      'Suhu tinggi, tiupan angin laju dan luas permukaan terdedah besar',
+      'Meletakkan kain di dalam bilik gelap yang tertutup',
+    ],
+    correctIndex: 2,
+    explanation:
+      'Penyejatan berlaku lebih cepat apabila suhu persekitaran tinggi, angin bertiup kencang, kelembapan udara rendah, dan luas permukaan terdedah besar.',
+  },
+  {
+    id: 'diag-f2-8',
+    form: 2,
+    chapterId: 'f2-9',
+    prompt:
+      'Bagaimanakah haba dipindahkan daripada Matahari ke Bumi melalui vakum angkasa lepas?',
+    promptEn:
+      'How is heat transferred from the Sun to the Earth through the vacuum of space?',
+    options: ['Konduksi', 'Perolakan', 'Sinaran', 'Resapan'],
+    correctIndex: 2,
+    explanation:
+      'Sinaran ialah satu-satunya kaedah pemindahan haba yang tidak memerlukan medium dan boleh bergerak melalui vakum.',
+  },
+  {
+    id: 'diag-f3-5',
+    form: 3,
+    chapterId: 'f3-1',
+    prompt:
+      'Antara berikut, yang manakah laluan impuls saraf yang betul bagi tindakan refleks menarik tangan dari objek panas?',
+    promptEn:
+      'Which of the following is the correct nerve impulse pathway for the reflex action of pulling a hand away from a hot object?',
+    options: [
+      'Reseptor -> Otak -> Efektor',
+      'Reseptor -> Saraf tunjang -> Efektor',
+      'Efektor -> Saraf tunjang -> Reseptor',
+      'Otak -> Reseptor -> Efektor',
+    ],
+    correctIndex: 1,
+    explanation:
+      'Tindakan refleks berlaku dengan pantas tanpa menunggu keputusan sedar daripada otak; impuls dihantar melalui reseptor ke saraf tunjang dan terus ke efektor.',
+  },
+  {
+    id: 'diag-f3-6',
+    form: 3,
+    chapterId: 'f3-4',
+    prompt:
+      'Logam manakah yang PALING reaktif terhadap gas oksigen apabila dipanaskan dalam makmal?',
+    promptEn:
+      'Which metal is MOST reactive towards oxygen gas when heated in the laboratory?',
+    options: ['Kuprum', 'Ferum (Besi)', 'Zink', 'Magnesium'],
+    correctIndex: 3,
+    explanation:
+      'Dalam siri kereaktifan logam, magnesium terletak lebih tinggi daripada zink, ferum dan kuprum, lalu terbakar dengan nyalaan putih terang.',
+  },
+  {
+    id: 'diag-f3-7',
+    form: 3,
+    chapterId: 'f3-7',
+    prompt:
+      'Seorang pelajar menolak sebuah meja dengan daya 30 N sehingga bergerak sejauh 2 m mengikut arah daya. Berapakah kerja yang dilakukan?',
+    promptEn:
+      'A student pushes a table with a force of 30 N so that it moves 2 m in the direction of the force. How much work is done?',
+    options: ['15 J', '32 J', '60 J', '120 J'],
+    correctIndex: 2,
+    explanation:
+      'Kerja W = F × s = 30 N × 2 m = 60 J.',
+  },
+  {
+    id: 'diag-f3-8',
+    form: 3,
+    chapterId: 'f3-8',
+    prompt:
+      'Sinaran radioaktif manakah yang mempunyai kuasa penembusan PALING tinggi dan memerlukan plumbum tebal atau konkrit untuk menghalangnya?',
+    promptEn:
+      'Which radioactive radiation has the HIGHEST penetrating power and requires thick lead or concrete to stop it?',
+    options: ['Zarah alfa', 'Zarah beta', 'Sinar gama', 'Sinar ultraungu'],
+    correctIndex: 2,
+    explanation:
+      'Sinar gama ialah gelombang elektromagnet bertenaga tinggi tanpa jisim atau cas, menjadikannya mempunyai kuasa penembusan paling tinggi.',
+  },
 ];

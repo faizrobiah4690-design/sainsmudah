@@ -278,6 +278,9 @@ export function OrbitSlingshotGame({
   const maxProbes = Math.max(4, diffConfig.lives + 3);
 
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [score, setScore] = useState(0);
   const [probesLeft, setProbesLeft] = useState(maxProbes);
   const [beaconsDone, setBeaconsDone] = useState(0);
@@ -497,9 +500,10 @@ export function OrbitSlingshotGame({
 
       if (s.phase !== 'flying' || !s.probe.active) return;
 
+      const simDt = dt * (relaxModeRef.current ? 0.75 : 1);
       const palette = readGamePalette();
-      const subSteps = Math.max(1, Math.min(4, Math.ceil(dt / FIXED_DT)));
-      const stepDt = dt / subSteps;
+      const subSteps = Math.max(1, Math.min(4, Math.ceil(simDt / FIXED_DT)));
+      const stepDt = simDt / subSteps;
 
       for (let step = 0; step < subSteps; step += 1) {
         const next = stepProbePhysics(
@@ -876,6 +880,8 @@ export function OrbitSlingshotGame({
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={probesLeft}
       maxLives={Math.max(maxProbes, probesLeft)}
@@ -944,7 +950,7 @@ export function OrbitSlingshotGame({
               type="button"
               onClick={launchProbe}
               disabled={isFlying || probesLeft <= 0}
-              className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--accent-primary)',
                 color: 'var(--ink-on-accent)',
@@ -957,7 +963,7 @@ export function OrbitSlingshotGame({
               type="button"
               onClick={triggerScienceHelp}
               disabled={isFlying}
-              className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--accent-gold-soft)',
                 borderColor: 'var(--accent-gold)',

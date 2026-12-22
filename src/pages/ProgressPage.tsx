@@ -8,21 +8,32 @@ import {
   Download,
   Flame,
   Gamepad2,
+  GraduationCap,
   Lock,
+  MessageCircle,
   Pencil,
+  Printer,
   RotateCcw,
+  ShieldCheck,
   Star,
   Swords,
   Target,
   Trash2,
   Upload,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../data';
 import { evaluateBadges, getReportCardSummary } from '../lib/badges';
-import { computeChapterMastery, computeFormAverage } from '../lib/mastery';
+import {
+  computeChapterMastery,
+  computeFormAverage,
+  estimatePbdLevel,
+  hasChapterAttempt,
+} from '../lib/mastery';
 import type { Chapter, FormLevel } from '../types/science';
 
 function getHeatmapTone(mastery: number): { bg: string; border: string; color: string } {
@@ -56,19 +67,38 @@ function getHeatmapTone(mastery: number): { bg: string; border: string; color: s
 
 export function ProgressPage() {
   const {
+    prefs,
     progress,
+    profiles,
+    activeProfileId,
+    switchProfile,
+    addProfile,
+    removeProfile,
     setStudentName,
     setDailyGoalTarget,
     exportBackup,
     importBackup,
     resetProgress,
+    parentPinEnabled,
+    enableParentPin,
+    disableParentPin,
+    checkParentPin,
   } = useApp();
 
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(progress.studentName);
+  const [showAddProfile, setShowAddProfile] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [newProfileForm, setNewProfileForm] = useState<FormLevel | 'all'>(1);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const [currentPinForDisable, setCurrentPinForDisable] = useState('');
+  const [resetPinInput, setResetPinInput] = useState('');
+  const [pinStatus, setPinStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const overallReadiness = computeFormAverage(allChapters, progress.chapters);
   const masteredCount = allChapters.filter(
@@ -77,11 +107,67 @@ export function ProgressPage() {
 
   const badges = evaluateBadges(progress, allChapters);
   const report = getReportCardSummary(progress, allChapters);
+  const bestUasaPercent = progress.uasaHistory.reduce(
+    (best, item) => Math.max(best, item.percent),
+    0,
+  );
+  const pbdEstimate = estimatePbdLevel(
+    overallReadiness,
+    report.attemptedChaptersCount,
+    bestUasaPercent,
+  );
+  const formLabel =
+    prefs.selectedForm === 'all' ? 'Semua Tingkatan (T1-T3)' : `Tingkatan ${prefs.selectedForm}`;
+
   const gameEntries = Object.values(progress.gameProgress ?? {});
   const gameLevelsCleared = gameEntries.filter(
     (entry) => entry.bestStars > 0 || entry.completedDifficulties.length > 0,
   ).length;
   const gameTotalStars = gameEntries.reduce((sum, entry) => sum + (entry.bestStars || 0), 0);
+
+  const handleAddProfile = () => {
+    const res = addProfile(newProfileName, newProfileForm);
+    if (!res.ok) {
+      setStatusMessage({ ok: false, text: res.error ?? 'Gagal menambah profil.' });
+      return;
+    }
+    setNewProfileName('');
+    setShowAddProfile(false);
+    setStatusMessage({ ok: true, text: 'Profil adik-beradik baharu berjaya ditambah.' });
+  };
+
+  const handleConfirmRemoveProfile = (profileId: string) => {
+    const res = removeProfile(profileId);
+    setConfirmRemoveId(null);
+    if (!res.ok) {
+      setStatusMessage({ ok: false, text: res.error ?? 'Gagal memadam profil.' });
+      return;
+    }
+    setStatusMessage({ ok: true, text: 'Profil telah dipadam.' });
+  };
+
+  const handleCopyWhatsappSummary = async () => {
+    const lines = [
+      `Ringkasan SainsMudah (${progress.studentName})`,
+      `Tingkatan: ${formLabel}`,
+      `Anggaran PBD (Kendiri): TP${pbdEstimate.level} - ${pbdEstimate.label}`,
+      `Bab Dikuasai (>=82%): ${masteredCount} / ${allChapters.length}`,
+      `Bab Perlu Ulang Kaji: ${report.weakChapters.length}`,
+      `Bab Belum Dimulakan: ${report.unattemptedChaptersCount}`,
+      `Gred Terbaik UASA: ${report.bestUasaGrade}`,
+      `Bintang Permainan: ${gameTotalStars} (${gameLevelsCleared} tahap selesai)`,
+      'Nota: Anggaran kendiri berdasarkan latihan aplikasi, bukan gred rasmi guru sekolah.',
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setStatusMessage({ ok: true, text: 'Ringkasan WhatsApp berjaya disalin.' });
+    } catch {
+      setStatusMessage({
+        ok: false,
+        text: 'Tidak dapat menyalin secara automatik. Sila cuba cetak laporan PDF.',
+      });
+    }
+  };
 
   const handleSaveName = () => {
     setStudentName(nameDraft);
@@ -144,10 +230,50 @@ export function ProgressPage() {
   };
 
   const handleConfirmReset = () => {
+    if (parentPinEnabled && !checkParentPin(resetPinInput.trim())) {
+      setStatusMessage({
+        ok: false,
+        text: 'PIN Ibu Bapa tidak tepat. Kemajuan tidak dipadam.',
+      });
+      return;
+    }
     resetProgress();
     setConfirmReset(false);
+    setResetPinInput('');
     setNameDraft('Pelajar Hebat');
     setStatusMessage({ ok: true, text: 'Semua rekod kemajuan telah ditetapkan semula.' });
+  };
+
+  const handleEnablePin = () => {
+    if (!/^\d{4}$/.test(newPin)) {
+      setPinStatus({ ok: false, text: 'PIN mesti tepat 4 digit nombor (0-9).' });
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      setPinStatus({ ok: false, text: 'Pengesahan PIN tidak sepadan.' });
+      return;
+    }
+    const ok = enableParentPin(newPin);
+    if (!ok) {
+      setPinStatus({ ok: false, text: 'Gagal menyimpan PIN Ibu Bapa pada pelayar ini.' });
+      return;
+    }
+    setNewPin('');
+    setConfirmNewPin('');
+    setPinStatus({
+      ok: true,
+      text: 'PIN Ibu Bapa aktif. Tetapan AI luar & Reset Kemajuan kini dilindungi.',
+    });
+  };
+
+  const handleDisablePin = () => {
+    if (!disableParentPin(currentPinForDisable.trim())) {
+      setPinStatus({ ok: false, text: 'PIN semasa tidak tepat. PIN kekal aktif.' });
+      return;
+    }
+    setCurrentPinForDisable('');
+    setResetPinInput('');
+    setPinStatus({ ok: true, text: 'PIN Ibu Bapa telah dimatikan.' });
   };
 
   const groups: Array<{ form: FormLevel; label: string; chapters: Chapter[] }> = [
@@ -158,6 +284,164 @@ export function ProgressPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+      <section
+        className="no-print space-y-4 rounded-3xl border p-5"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+            <div>
+              <h2 className="text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                Penukar Profil Adik-Beradik ({profiles.length} / 5)
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                Simpan kemajuan berasingan untuk sehingga 5 pelajar pada peranti yang sama.
+              </p>
+            </div>
+          </div>
+
+          {profiles.length < 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAddProfile((v) => !v)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
+              style={{
+                backgroundColor: 'var(--accent-primary-soft)',
+                borderColor: 'var(--accent-primary)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tambah Profil</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {profiles.map((prof) => {
+            const active = prof.id === activeProfileId;
+            return (
+              <div
+                key={prof.id}
+                className="flex items-center gap-1 rounded-full border p-1"
+                style={{
+                  backgroundColor: active ? 'var(--accent-primary-soft)' : 'var(--bg-canvas)',
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => switchProfile(prof.id)}
+                  aria-pressed={active}
+                  className="min-h-[36px] rounded-full px-3 py-1 text-xs font-extrabold"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
+                    color: active ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
+                  }}
+                >
+                  {prof.name} · {prof.form === 'all' ? 'Semua' : `T${prof.form}`}
+                </button>
+                {profiles.length > 1 && confirmRemoveId !== prof.id && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRemoveId(prof.id)}
+                    aria-label={`Padam profil ${prof.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+                {confirmRemoveId === prof.id && (
+                  <div className="flex items-center gap-1 pr-1 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmRemoveProfile(prof.id)}
+                      className="rounded-full px-2 py-0.5"
+                      style={{ backgroundColor: 'var(--danger)', color: 'var(--ink-on-accent)' }}
+                    >
+                      Padam
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemoveId(null)}
+                      className="rounded-full px-2 py-0.5"
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {showAddProfile && (
+          <div
+            className="flex flex-wrap items-end gap-3 rounded-2xl border p-4"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="min-w-[180px] flex-1">
+              <label htmlFor="new-profile-name" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Nama Pelajar
+              </label>
+              <input
+                id="new-profile-name"
+                type="text"
+                value={newProfileName}
+                onChange={(e) => setNewProfileName(e.target.value)}
+                placeholder="Contoh: Aina / Amir"
+                className="mt-1 min-h-[40px] w-full rounded-xl border px-3 text-sm"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="new-profile-form" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Tingkatan
+              </label>
+              <select
+                id="new-profile-form"
+                value={String(newProfileForm)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewProfileForm(val === 'all' ? 'all' : (Number(val) as FormLevel));
+                }}
+                className="mt-1 min-h-[40px] rounded-xl border px-3 text-sm font-semibold"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                <option value="1">Tingkatan 1</option>
+                <option value="2">Tingkatan 2</option>
+                <option value="3">Tingkatan 3</option>
+                <option value="all">Semua (T1-T3)</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddProfile}
+              className="pill-cta min-h-[40px] px-4 py-2 text-xs"
+            >
+              Simpan Profil
+            </button>
+          </div>
+        )}
+      </section>
+
       <section
         className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6"
         style={{
@@ -178,7 +462,7 @@ export function ProgressPage() {
                   setEditingName(true);
                 }}
                 aria-label="Ubah nama pelajar"
-                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
+                className="no-print inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
@@ -190,7 +474,7 @@ export function ProgressPage() {
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="no-print flex flex-wrap items-center gap-2">
               <input
                 type="text"
                 value={nameDraft}
@@ -213,11 +497,35 @@ export function ProgressPage() {
             </div>
           )}
           <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Pantau pencapaian Sains KSSM, koleksi lencana, serta kekuatan dan bab yang perlu dibaiki tanpa akaun.
+            Skop aktif: <strong>{formLabel}</strong>. Pantau pencapaian Sains KSSM, anggaran PBD dan koleksi lencana tanpa akaun.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Cetak / Simpan PDF Laporan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyWhatsappSummary()}
+            className="pill-cta min-h-[40px] px-3.5 py-2 text-xs"
+          >
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Salin Ringkasan WhatsApp</span>
+          </button>
+        </div>
+
+        <div className="no-print flex w-full flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
           <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
             <Target className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
             <span>Sasaran Harian:</span>
@@ -241,6 +549,57 @@ export function ProgressPage() {
             );
           })}
         </div>
+      </section>
+
+      <section
+        className="rounded-3xl border p-5 sm:p-6"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+              style={{
+                backgroundColor: 'var(--accent-primary-soft)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              <GraduationCap className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                Anggaran Tahap Penguasaan PBD (TP1 - TP6)
+              </div>
+              <h2 className="mt-0.5 text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                TP{pbdEstimate.level}: {pbdEstimate.label}
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
+                {pbdEstimate.description}
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="rounded-2xl border px-5 py-3 text-center"
+            style={{
+              backgroundColor: 'var(--bg-mint)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="tabular-nums text-3xl font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+              TP{pbdEstimate.level}
+            </div>
+            <div className="tabular-nums text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
+              {report.attemptedChaptersCount} / {allChapters.length} bab dicuba
+            </div>
+          </div>
+        </div>
+        <p className="mt-3 rounded-xl border px-3 py-2 text-xs font-semibold" style={{ backgroundColor: 'var(--accent-gold-soft)', borderColor: 'var(--accent-gold)', color: 'var(--ink-primary)' }}>
+          Anggaran kendiri berdasarkan latihan aplikasi, bukan gred rasmi guru sekolah.
+        </p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -389,28 +748,51 @@ export function ProgressPage() {
         >
           <div className="flex items-center gap-2 text-sm font-extrabold" style={{ color: 'var(--theme-f3)' }}>
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            <span>Keutamaan Untuk Dibaiki (&lt; 60%)</span>
+            <span>Bab Perlu Ulang Kaji ({report.weakChapters.length})</span>
           </div>
-          <div className="mt-3 space-y-2">
-            {report.weakChapters.slice(0, 5).map(({ chapter, mastery }) => (
-              <Link
-                key={chapter.id}
-                to={`/bab/${chapter.id}`}
-                className="flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-bold transition-colors"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--ink-primary)',
-                }}
-              >
-                <span className="truncate">
-                  T{chapter.form} Bab {chapter.number}: {chapter.title}
-                </span>
-                <span className="tabular-nums ml-2 inline-flex shrink-0 items-center gap-1" style={{ color: 'var(--accent-primary)' }}>
-                  {mastery}% <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </span>
-              </Link>
-            ))}
+          {report.weakChapters.length === 0 ? (
+            <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+              Tiada bab yang bertanda lemah atau perlu ulang kaji buat masa ini.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {report.weakChapters.slice(0, 5).map(({ chapter, mastery }) => (
+                <Link
+                  key={chapter.id}
+                  to={`/bab/${chapter.id}`}
+                  className="flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs font-bold transition-colors"
+                  style={{
+                    backgroundColor: 'var(--danger-soft)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  <span className="truncate">
+                    T{chapter.form} Bab {chapter.number}: {chapter.title}
+                  </span>
+                  <span className="tabular-nums ml-2 inline-flex shrink-0 items-center gap-1" style={{ color: 'var(--danger)' }}>
+                    {mastery}% <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          <div
+            className="mt-4 rounded-2xl border p-3.5 text-xs"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <div className="font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+              Bab Belum Dimulakan: {report.unattemptedChaptersCount} bab
+            </div>
+            <p className="mt-0.5 leading-relaxed">
+              Bab yang belum pernah dicuba diasingkan supaya anak tidak berasa terbeban atau
+              dilabel lemah secara tidak adil.
+            </p>
           </div>
         </div>
       </section>
@@ -505,6 +887,7 @@ export function ProgressPage() {
               <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
                 {grp.chapters.map((ch) => {
                   const m = computeChapterMastery(progress.chapters[ch.id], ch);
+                  const attempted = hasChapterAttempt(progress.chapters[ch.id]);
                   const tone = getHeatmapTone(m);
                   return (
                     <Link
@@ -519,7 +902,7 @@ export function ProgressPage() {
                       <div className="flex items-center justify-between text-xs font-extrabold">
                         <span style={{ color: tone.color }}>Bab {ch.number}</span>
                         <span className="tabular-nums" style={{ color: tone.color }}>
-                          {m}%
+                          {attempted ? `${m}%` : 'Belum'}
                         </span>
                       </div>
                       <div className="mt-1 truncate text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
@@ -596,7 +979,146 @@ export function ProgressPage() {
       </section>
 
       <section
-        className="space-y-4 rounded-3xl border p-5 sm:p-6"
+        className="no-print space-y-4 rounded-3xl border p-5 sm:p-6"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+              style={{
+                backgroundColor: parentPinEnabled ? 'var(--success-soft)' : 'var(--accent-primary-soft)',
+                color: parentPinEnabled ? 'var(--success)' : 'var(--accent-primary)',
+              }}
+            >
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                PIN Ibu Bapa (4 Digit · Pilihan)
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                Kunci tetapan penyedia AI luar dalam SainsBot dan minta pengesahan PIN sebelum Reset Kemajuan. PIN disimpan dalam bentuk cincang (hash) pada pelayar ini sahaja.
+              </p>
+            </div>
+          </div>
+          <span
+            className="rounded-full px-3 py-1 text-xs font-extrabold"
+            style={{
+              backgroundColor: parentPinEnabled ? 'var(--success-soft)' : 'var(--bg-muted)',
+              color: parentPinEnabled ? 'var(--success)' : 'var(--ink-muted)',
+            }}
+          >
+            {parentPinEnabled ? 'Aktif' : 'Tidak Aktif'}
+          </span>
+        </div>
+
+        {pinStatus && (
+          <div
+            className="rounded-2xl border p-3 text-xs font-semibold"
+            style={{
+              backgroundColor: pinStatus.ok ? 'var(--success-soft)' : 'var(--danger-soft)',
+              borderColor: pinStatus.ok ? 'var(--success)' : 'var(--danger)',
+              color: pinStatus.ok ? 'var(--success)' : 'var(--danger)',
+            }}
+          >
+            {pinStatus.text}
+          </div>
+        )}
+
+        {!parentPinEnabled ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="parent-pin-new" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                PIN Baharu (4 digit)
+              </label>
+              <input
+                id="parent-pin-new"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="****"
+                className="mt-1 min-h-[40px] w-28 rounded-xl border px-3 text-sm font-bold tracking-widest"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="parent-pin-confirm" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Sahkan PIN
+              </label>
+              <input
+                id="parent-pin-confirm"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={confirmNewPin}
+                onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="****"
+                className="mt-1 min-h-[40px] w-28 rounded-xl border px-3 text-sm font-bold tracking-widest"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleEnablePin}
+              className="pill-cta min-h-[40px] px-4 py-2 text-xs"
+            >
+              Aktifkan PIN Ibu Bapa
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="parent-pin-disable" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Masukkan PIN Semasa untuk Matikan
+              </label>
+              <input
+                id="parent-pin-disable"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={currentPinForDisable}
+                onChange={(e) => setCurrentPinForDisable(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="****"
+                className="mt-1 min-h-[40px] w-32 rounded-xl border px-3 text-sm font-bold tracking-widest"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--ink-primary)',
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleDisablePin}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-extrabold"
+              style={{
+                backgroundColor: 'var(--danger-soft)',
+                borderColor: 'var(--danger)',
+                color: 'var(--danger)',
+              }}
+            >
+              Matikan PIN
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section
+        className="no-print space-y-4 rounded-3xl border p-5 sm:p-6"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -720,6 +1242,23 @@ export function ProgressPage() {
               <span className="text-xs font-bold" style={{ color: 'var(--danger)' }}>
                 Pasti mahu memadam semua XP, syiling dan lencana di peranti ini?
               </span>
+              {parentPinEnabled && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={resetPinInput}
+                  onChange={(e) => setResetPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="PIN 4 digit"
+                  aria-label="Sahkan PIN Ibu Bapa untuk Reset Kemajuan"
+                  className="w-28 rounded-full border px-3 py-1.5 text-xs font-bold tracking-widest"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--danger)',
+                    color: 'var(--ink-primary)',
+                  }}
+                />
+              )}
               <button
                 type="button"
                 onClick={handleConfirmReset}
@@ -733,7 +1272,10 @@ export function ProgressPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmReset(false)}
+                onClick={() => {
+                  setConfirmReset(false);
+                  setResetPinInput('');
+                }}
                 className="rounded-full border px-3.5 py-1.5 text-xs font-bold"
                 style={{
                   backgroundColor: 'var(--bg-surface)',

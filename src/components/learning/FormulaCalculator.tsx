@@ -1,5 +1,5 @@
 import { Calculator, Lightbulb, RotateCcw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { FORMULA_BANK, type ScienceFormula } from '../../data/formulas';
 import type { FormLevel } from '../../types/science';
@@ -20,9 +20,13 @@ function formatComputed(val: number): string {
 }
 
 export function FormulaCalculator() {
-  const { prefs } = useApp();
-  const [formFilter, setFormFilter] = useState<'all' | FormLevel>('all');
+  const { prefs, setSelectedForm } = useApp();
+  const [formFilter, setFormFilter] = useState<'all' | FormLevel>(prefs.selectedForm);
   const [selectedId, setSelectedId] = useState<string>(FORMULA_BANK[0]?.id ?? '');
+
+  useEffect(() => {
+    setFormFilter(prefs.selectedForm);
+  }, [prefs.selectedForm]);
 
   const visibleFormulas = useMemo(() => {
     if (formFilter === 'all') return FORMULA_BANK;
@@ -87,7 +91,10 @@ export function FormulaCalculator() {
               <button
                 key={String(lvl)}
                 type="button"
-                onClick={() => setFormFilter(lvl)}
+                onClick={() => {
+                  setFormFilter(lvl);
+                  setSelectedForm(lvl);
+                }}
                 className="rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-muted)',

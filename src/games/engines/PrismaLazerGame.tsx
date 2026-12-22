@@ -444,8 +444,25 @@ export function PrismaLazerGame(props: GameEngineProps) {
   const [moves, setMoves] = useState(0);
   const [litInfo, setLitInfo] = useState(`${initTrace.targetsLit}/${initTrace.targetsTotal}`);
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
   const [activeGate, setActiveGate] = useState<ScienceGateQuestion | null>(null);
   const [result, setResult] = useState<GameRunResult | null>(null);
+
+  const computeParMoves = useCallback(
+    (rawPar: number, relax: boolean) => {
+      const base = Math.max(
+        2,
+        Math.round(rawPar * (difficulty === 'sukar' ? 0.9 : difficulty === 'mudah' ? 1.35 : 1.05)),
+      );
+      return relax ? Math.ceil(base * 1.35) : base;
+    },
+    [difficulty],
+  );
+
+  useEffect(() => {
+    const st = stateRef.current;
+    st.parMoves = computeParMoves(st.def.parMoves, relaxMode);
+  }, [computeParMoves, relaxMode]);
 
   const resetRun = useCallback(() => {
     questionsRef.current = getLevelQuestions(level);
@@ -454,10 +471,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
     poolRef.current.clear();
     const built = buildGrid(level.levelNumber);
     const traced = traceBeams(built.grid);
-    const par = Math.max(
-      2,
-      Math.round(built.def.parMoves * (difficulty === 'sukar' ? 0.9 : difficulty === 'mudah' ? 1.35 : 1.05)),
-    );
+    const par = computeParMoves(built.def.parMoves, relaxMode);
     stateRef.current = {
       grid: built.grid,
       def: built.def,
@@ -480,7 +494,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
     setActiveGate(null);
     setResult(null);
     playLevelStart();
-  }, [difficulty, level]);
+  }, [computeParMoves, level, relaxMode]);
 
   useEffect(() => {
     resetRun();
@@ -648,6 +662,11 @@ export function PrismaLazerGame(props: GameEngineProps) {
       const st = stateRef.current;
       const pal = readGamePalette();
       const biome = getBiomeColors(level.biomeKey, pal);
+      const isDark =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-theme') === 'dark';
+      const hudLight = isDark ? pal.ink : pal.panel;
+      const hudDark = isDark ? pal.space : pal.ink;
 
       // Background
       const bg = ctx.createLinearGradient(0, 0, 0, height);
@@ -656,9 +675,9 @@ export function PrismaLazerGame(props: GameEngineProps) {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
-      // Top Telemetry Bar
-      ctx.fillStyle = pal.bgSurface;
-      ctx.globalAlpha = 0.92;
+      // Top Telemetry Bar (translucent dark backing for both themes)
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.84;
       ctx.beginPath();
       ctx.roundRect(70, 14, COLS * CELL_W, 40, 12);
       ctx.fill();
@@ -666,13 +685,13 @@ export function PrismaLazerGame(props: GameEngineProps) {
       ctx.strokeStyle = pal.cyan;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = pal.inkPrimary;
+      ctx.fillStyle = hudLight;
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(st.def.telemetry, 86, 34);
       ctx.textAlign = 'right';
-      ctx.fillStyle = pal.accentPrimary;
+      ctx.fillStyle = pal.gold;
       ctx.fillText(
         `Sasaran: ${st.targetsLit}/${st.targetsTotal}  |  Gerakan: ${st.moves}/${st.parMoves}`,
         70 + COLS * CELL_W - 16,
@@ -720,7 +739,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
         ctx.stroke();
         // Crisp inner core
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = pal.bgSurface;
+        ctx.strokeStyle = hudLight;
         ctx.lineWidth = 3;
         ctx.stroke();
         // Marching energy dash
@@ -743,7 +762,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
           if (tile.kind === 'wall') {
             ctx.fillStyle = pal.brick;
             ctx.fillRect(GRID_X + x * CELL_W + 7, GRID_Y + y * CELL_H + 7, CELL_W - 14, CELL_H - 14);
-            ctx.strokeStyle = pal.ink;
+            ctx.strokeStyle = hudDark;
             ctx.lineWidth = 2;
             ctx.strokeRect(GRID_X + x * CELL_W + 7, GRID_Y + y * CELL_H + 7, CELL_W - 14, CELL_H - 14);
           } else if (tile.kind === 'emitter') {
@@ -751,11 +770,11 @@ export function PrismaLazerGame(props: GameEngineProps) {
             ctx.beginPath();
             ctx.arc(mx, my, 18, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = pal.ink;
+            ctx.strokeStyle = hudDark;
             ctx.lineWidth = 2.5;
             ctx.stroke();
             // Directional arrow
-            ctx.fillStyle = pal.ink;
+            ctx.fillStyle = hudDark;
             ctx.beginPath();
             ctx.arc(mx + DX[tile.dir] * 10, my + DY[tile.dir] * 10, 4.5, 0, Math.PI * 2);
             ctx.fill();
@@ -767,19 +786,19 @@ export function PrismaLazerGame(props: GameEngineProps) {
             ctx.strokeStyle = tile.lit ? pal.gold : pal.inkMuted;
             ctx.lineWidth = tile.lit ? 3.5 : 2.5;
             ctx.stroke();
-            ctx.fillStyle = tile.lit ? pal.bgSurface : pal.inkMuted;
+            ctx.fillStyle = tile.lit ? hudLight : pal.inkMuted;
             ctx.beginPath();
             ctx.arc(mx, my, 7 + (tile.lit ? Math.sin(elapsed * 8) * 1.5 : 0), 0, Math.PI * 2);
             ctx.fill();
           } else if (tile.kind === 'mirror') {
             // Rotatable ring hint
-            ctx.fillStyle = pal.bgSurface;
+            ctx.fillStyle = hudLight;
             ctx.globalAlpha = 0.2;
             ctx.beginPath();
             ctx.arc(mx, my, 20, 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = 1;
-            ctx.strokeStyle = tile.lit ? pal.gold : pal.bgSurface;
+            ctx.strokeStyle = tile.lit ? pal.gold : hudLight;
             ctx.lineWidth = 6;
             ctx.beginPath();
             if (tile.rot === 0) {
@@ -801,7 +820,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
             ctx.fill();
             ctx.globalAlpha = 1;
             ctx.setLineDash([5, 4]);
-            ctx.strokeStyle = tile.kind === 'prism' ? pal.gold : pal.bgSurface;
+            ctx.strokeStyle = tile.kind === 'prism' ? pal.gold : hudLight;
             ctx.lineWidth = 5;
             ctx.beginPath();
             if (tile.rot === 0) {
@@ -825,7 +844,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
               ctx.lineTo(mx, my + 22);
             }
             ctx.stroke();
-            ctx.fillStyle = pal.bgSurface;
+            ctx.fillStyle = hudLight;
             ctx.beginPath();
             ctx.arc(mx, my, 5, 0, Math.PI * 2);
             ctx.fill();
@@ -835,14 +854,17 @@ export function PrismaLazerGame(props: GameEngineProps) {
 
       poolRef.current.draw(ctx);
 
-      // Bottom legend
-      ctx.fillStyle = pal.bgSurface;
-      ctx.globalAlpha = 0.85;
+      // Bottom legend (translucent dark backing for both themes)
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.82;
       ctx.beginPath();
-      ctx.roundRect(width * 0.5 - 240, height - 34, 480, 24, 10);
+      ctx.roundRect(width * 0.5 - 246, height - 34, 492, 24, 10);
       ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = pal.inkPrimary;
+      ctx.strokeStyle = pal.cyan;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = hudLight;
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -868,6 +890,8 @@ export function PrismaLazerGame(props: GameEngineProps) {
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={diff.lives}
       paused={paused}
@@ -908,7 +932,7 @@ export function PrismaLazerGame(props: GameEngineProps) {
           <button
             type="button"
             onClick={triggerHintGate}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer"
             style={{
               backgroundColor: 'var(--accent-gold-soft)',
               color: 'var(--accent-gold)',

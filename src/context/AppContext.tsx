@@ -10,24 +10,38 @@ import {
 import { getChapterById } from '../data';
 import { computeChapterMastery } from '../lib/mastery';
 import {
+  applyFontScaleToDocument,
   applyThemeToDocument,
   awardXpAndStreak,
+  clearParentPin,
+  createProfile,
+  deleteProfile,
   exportProgressJson,
+  hasParentPin,
   importProgressJson,
   loadPreferences,
+  loadProfilesStore,
   loadProgress,
   resetAllProgress,
   savePreferences,
+  saveProfilesStore,
   saveProgress,
+  setParentPin,
+  syncActiveProfile,
+  verifyParentPin,
   type ImportProgressResult,
+  type ProfilesStore,
 } from '../lib/storage';
 import type {
   AppPreferences,
   ChapterProgress,
   FlashcardConfidence,
+  FontScale,
+  FormLevel,
   GameDifficulty,
   GameId,
   GameLevelProgress,
+  StudentProfile,
   UasaAttempt,
   UserProgress,
 } from '../types/science';
@@ -41,6 +55,13 @@ interface AppContextValue {
   closeBot: () => void;
   toggleTheme: () => void;
   toggleDlpMode: () => void;
+  setSelectedForm: (form: FormLevel | 'all') => void;
+  setFontSize: (fontSize: FontScale) => void;
+  profiles: StudentProfile[];
+  activeProfileId: string;
+  switchProfile: (profileId: string) => void;
+  addProfile: (name: string, form: FormLevel | 'all') => { ok: boolean; error?: string };
+  removeProfile: (profileId: string) => { ok: boolean; error?: string };
   setStudentName: (name: string) => void;
   setDailyGoalTarget: (target: number) => void;
   markLessonRead: (chapterId: string, lessonId: string) => void;
@@ -61,6 +82,10 @@ interface AppContextValue {
   exportBackup: () => string;
   importBackup: (json: string) => ImportProgressResult;
   resetProgress: () => void;
+  parentPinEnabled: boolean;
+  enableParentPin: (pin: string) => boolean;
+  disableParentPin: (currentPin: string) => boolean;
+  checkParentPin: (pin: string) => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -99,17 +124,28 @@ function withRecomputedMastery(
 export function AppProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
   const [prefs, setPrefs] = useState<AppPreferences>(() => loadPreferences());
+  const [profilesStore, setProfilesStore] = useState<ProfilesStore>(() => loadProfilesStore());
   const [isBotOpen, setIsBotOpen] = useState(false);
   const [botInitialQuery, setBotInitialQuery] = useState('');
+  const [parentPinEnabled, setParentPinEnabled] = useState<boolean>(() => hasParentPin());
 
   useEffect(() => {
     applyThemeToDocument(prefs.theme);
+    applyFontScaleToDocument(prefs.fontSize);
     savePreferences(prefs);
   }, [prefs]);
 
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  useEffect(() => {
+    setProfilesStore((prev) => {
+      const next = syncActiveProfile(prev, progress, prefs.selectedForm);
+      saveProfilesStore(next);
+      return next;
+    });
+  }, [progress, prefs.selectedForm]);
 
   const openBot = useCallback((initialQuery?: string) => {
     setBotInitialQuery(initialQuery ?? '');
@@ -133,6 +169,95 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dlpMode: !prev.dlpMode,
     }));
   }, []);
+
+  const setSelectedForm = useCallback((form: FormLevel | 'all') => {
+    setPrefs((prev) => ({
+      ...prev,
+      selectedForm: form,
+    }));
+  }, []);
+
+  const setFontSize = useCallback((fontSize: FontScale) => {
+    setPrefs((prev) => ({
+      ...prev,
+      fontSize,
+    }));
+  }, []);
+
+  const switchProfile = useCallback(
+    (profileId: string) => {
+      const flushed = syncActiveProfile(profilesStore, progress, prefs.selectedForm);
+      if (profileId === flushed.activeProfileId) return;
+      const target = flushed.profiles.find((p) => p.id === profileId);
+      if (!target) return;
+      const nextStore: ProfilesStore = {
+        ...flushed,
+        activeProfileId: target.id,
+      };
+      setProfilesStore(nextStore);
+      saveProfilesStore(nextStore);
+      setProgress(target.progress);
+      saveProgress(target.progress);
+      setPrefs((prev) => ({
+        ...prev,
+        selectedForm: target.form,
+      }));
+    },
+    [profilesStore, progress, prefs.selectedForm],
+  );
+
+  const addProfile = useCallback(
+    (name: string, form: FormLevel | 'all'): { ok: boolean; error?: string } => {
+      const flushed = syncActiveProfile(profilesStore, progress, prefs.selectedForm);
+      const result = createProfile(flushed, name, form);
+      if (!result.created) {
+        return { ok: false, error: result.error };
+      }
+      const created = result.created;
+      const nextStore: ProfilesStore = {
+        ...result.store,
+        activeProfileId: created.id,
+      };
+      setProfilesStore(nextStore);
+      saveProfilesStore(nextStore);
+      setProgress(created.progress);
+      saveProgress(created.progress);
+      setPrefs((prev) => ({
+        ...prev,
+        selectedForm: created.form,
+      }));
+      return { ok: true };
+    },
+    [profilesStore, progress, prefs.selectedForm],
+  );
+
+  const removeProfile = useCallback(
+    (profileId: string): { ok: boolean; error?: string } => {
+      const flushed = syncActiveProfile(profilesStore, progress, prefs.selectedForm);
+      const wasActive = flushed.activeProfileId === profileId;
+      const result = deleteProfile(flushed, profileId);
+      if (result.error) {
+        return { ok: false, error: result.error };
+      }
+      setProfilesStore(result.store);
+      saveProfilesStore(result.store);
+      if (wasActive) {
+        const nextActive = result.store.profiles.find(
+          (p) => p.id === result.store.activeProfileId,
+        );
+        if (nextActive) {
+          setProgress(nextActive.progress);
+          saveProgress(nextActive.progress);
+          setPrefs((prev) => ({
+            ...prev,
+            selectedForm: nextActive.form,
+          }));
+        }
+      }
+      return { ok: true };
+    },
+    [profilesStore, progress, prefs.selectedForm],
+  );
 
   const setStudentName = useCallback((name: string) => {
     const clean = name.trim().slice(0, 32) || 'Pelajar Hebat';
@@ -255,6 +380,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const rateFlashcard = useCallback(
     (cardId: string, confidence: FlashcardConfidence) => {
       setProgress((prev) => {
+        const isFirstRating = !Object.prototype.hasOwnProperty.call(prev.flashcardRatings, cardId);
         const nextBase: UserProgress = {
           ...prev,
           flashcardRatings: {
@@ -262,7 +388,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             [cardId]: confidence,
           },
         };
-        return awardXpAndStreak(nextBase, 5, new Date(), 2, true);
+        return isFirstRating ? awardXpAndStreak(nextBase, 5, new Date(), 2, true) : nextBase;
       });
     },
     [],
@@ -385,6 +511,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const resetProgress = useCallback(() => {
     const fresh = resetAllProgress();
     setProgress(fresh);
+    setProfilesStore((prev) => {
+      const next = syncActiveProfile(prev, fresh, prefs.selectedForm);
+      saveProfilesStore(next);
+      return next;
+    });
+  }, [prefs.selectedForm]);
+
+  const enableParentPin = useCallback((pin: string): boolean => {
+    const ok = setParentPin(pin);
+    if (ok) {
+      setParentPinEnabled(true);
+    }
+    return ok;
+  }, []);
+
+  const disableParentPin = useCallback((currentPin: string): boolean => {
+    if (!verifyParentPin(currentPin)) return false;
+    clearParentPin();
+    setParentPinEnabled(false);
+    return true;
+  }, []);
+
+  const checkParentPin = useCallback((pin: string): boolean => {
+    return verifyParentPin(pin);
   }, []);
 
   const value = useMemo<AppContextValue>(
@@ -397,6 +547,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeBot,
       toggleTheme,
       toggleDlpMode,
+      setSelectedForm,
+      setFontSize,
+      profiles: profilesStore.profiles,
+      activeProfileId: profilesStore.activeProfileId,
+      switchProfile,
+      addProfile,
+      removeProfile,
       setStudentName,
       setDailyGoalTarget,
       markLessonRead,
@@ -410,6 +567,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       exportBackup,
       importBackup,
       resetProgress,
+      parentPinEnabled,
+      enableParentPin,
+      disableParentPin,
+      checkParentPin,
     }),
     [
       progress,
@@ -420,6 +581,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeBot,
       toggleTheme,
       toggleDlpMode,
+      setSelectedForm,
+      setFontSize,
+      profilesStore.profiles,
+      profilesStore.activeProfileId,
+      switchProfile,
+      addProfile,
+      removeProfile,
       setStudentName,
       setDailyGoalTarget,
       markLessonRead,
@@ -433,6 +601,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       exportBackup,
       importBackup,
       resetProgress,
+      parentPinEnabled,
+      enableParentPin,
+      disableParentPin,
+      checkParentPin,
     ],
   );
 

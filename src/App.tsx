@@ -10,10 +10,12 @@ import { CurriculumPage } from './pages/CurriculumPage';
 import { DiagnosticPage } from './pages/DiagnosticPage';
 import { GamesHubPage } from './pages/GamesHubPage';
 import { HomePage } from './pages/HomePage';
+import { InfoParentsPage } from './pages/InfoParentsPage';
 import { LabsHubPage } from './pages/LabsHubPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { ToolsHubPage } from './pages/ToolsHubPage';
 import { UasaSimulatorPage } from './pages/UasaSimulatorPage';
+import { VideosHubPage } from './pages/VideosHubPage';
 
 export default function App() {
   return (
@@ -34,11 +36,13 @@ export default function App() {
             <Route path="/permainan" element={<GamesHubPage />} />
             <Route path="/permainan/:gameId" element={<GamesHubPage />} />
             <Route path="/bab/:id" element={<ChapterPage />} />
+            <Route path="/video" element={<VideosHubPage />} />
             <Route path="/makmal" element={<LabsHubPage />} />
             <Route path="/diagnostik" element={<DiagnosticPage />} />
             <Route path="/uasa" element={<UasaSimulatorPage />} />
             <Route path="/alatan" element={<ToolsHubPage />} />
             <Route path="/kemajuan" element={<ProgressPage />} />
+            <Route path="/info" element={<InfoParentsPage />} />
             <Route path="*" element={<HomePage />} />
           </Routes>
         </main>

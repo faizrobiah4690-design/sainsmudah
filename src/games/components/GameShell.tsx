@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Clock,
   Cpu,
   Flame,
   Heart,
@@ -28,12 +29,15 @@ import {
   type ScienceGateQuestion,
 } from '../types';
 import { isSoundMuted, toggleSoundMuted } from '../core/sound';
+import { ReadAloudButton } from '../../components/learning/ReadAloudButton';
 
 export interface GameShellProps {
   game: GameMetadata;
   level: GameLevelSpec;
   difficulty: GameDifficulty;
   dlpMode?: boolean;
+  relaxMode?: boolean;
+  onToggleRelaxMode?: () => void;
   score: number;
   lives: number;
   maxLives?: number;
@@ -66,6 +70,8 @@ export function GameShell({
   level,
   difficulty,
   dlpMode = false,
+  relaxMode = false,
+  onToggleRelaxMode,
   score,
   lives,
   maxLives,
@@ -106,6 +112,40 @@ export function GameShell({
     const next = toggleSoundMuted();
     setMuted(next);
   };
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+      if (e.code === 'KeyP') {
+        if (!activeGate && !result) {
+          e.preventDefault();
+          onTogglePause();
+        }
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        setMuted(toggleSoundMuted());
+      } else if (e.code === 'KeyR') {
+        if (!activeGate) {
+          e.preventDefault();
+          onRestart();
+        }
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [activeGate, onRestart, onTogglePause, result]);
 
   const handleSelectOption = (index: number) => {
     if (selectedOption !== null || !activeGate) return;
@@ -148,7 +188,7 @@ export function GameShell({
             type="button"
             onClick={onExit}
             aria-label="Keluar ke pilih tahap"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--ink-primary)',
@@ -253,6 +293,22 @@ export function GameShell({
             </div>
           )}
 
+          {onToggleRelaxMode && (
+            <button
+              type="button"
+              onClick={onToggleRelaxMode}
+              aria-pressed={relaxMode}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: relaxMode ? 'var(--theme-f2-soft)' : 'var(--bg-surface)',
+                color: relaxMode ? 'var(--theme-f2)' : 'var(--ink-secondary)',
+                border: `1px solid ${relaxMode ? 'var(--theme-f2)' : 'var(--border-subtle)'}`,
+              }}
+            >
+              <span>Mod Santai 0.75x</span>
+            </button>
+          )}
+
           {extraHud}
 
           {/* Control Buttons */}
@@ -260,8 +316,9 @@ export function GameShell({
             <button
               type="button"
               onClick={handleToggleMute}
-              aria-label={muted ? 'Aktifkan bunyi' : 'Senyapkan bunyi'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer"
+              aria-label={muted ? 'Aktifkan bunyi (M)' : 'Senyapkan bunyi (M)'}
+              title={muted ? 'Aktifkan bunyi (M)' : 'Senyapkan bunyi (M)'}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: muted ? 'var(--ink-muted)' : 'var(--ink-primary)',
@@ -279,8 +336,9 @@ export function GameShell({
               type="button"
               onClick={onTogglePause}
               disabled={Boolean(activeGate || result)}
-              aria-label={paused ? 'Sambung permainan' : 'Jeda permainan'}
-              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              aria-label={paused ? 'Sambung permainan (P)' : 'Jeda permainan (P)'}
+              title={paused ? 'Sambung (P)' : 'Jeda (P)'}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg transition-colors cursor-pointer disabled:opacity-50"
               style={{
                 backgroundColor: paused ? 'var(--accent-primary)' : 'var(--bg-surface)',
                 color: paused ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
@@ -297,8 +355,9 @@ export function GameShell({
             <button
               type="button"
               onClick={onRestart}
-              aria-label="Mula semula tahap"
-              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer"
+              aria-label="Mula semula tahap (R)"
+              title="Mula semula (R)"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--ink-primary)',
@@ -357,16 +416,39 @@ export function GameShell({
           )}
         </div>
 
-        <div
-          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:self-center"
-          style={{
-            backgroundColor: 'var(--bg-muted)',
-            color: 'var(--ink-muted)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <Cpu className="h-3 w-3" aria-hidden="true" />
-          <span>Jimat RAM: 1 Kanvas · DPR &lt;= 1.5x</span>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <div
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--ink-secondary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <Clock className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+            <span>{game.timingLabel}</span>
+          </div>
+          <div
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-primary-soft)',
+              color: 'var(--accent-primary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <span>Latihan Sambil Bermain (Pilihan · Penguasaan Sebenar Di Bab &amp; UASA)</span>
+          </div>
+          <div
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style={{
+              backgroundColor: 'var(--bg-muted)',
+              color: 'var(--ink-muted)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <Cpu className="h-3 w-3" aria-hidden="true" />
+            <span>Jimat RAM: 1 Kanvas · DPR &lt;= 1.5x</span>
+          </div>
         </div>
       </div>
 
@@ -463,12 +545,15 @@ export function GameShell({
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Pintu Sains KSSM</span>
                 </span>
-                <span
-                  className="text-xs font-semibold uppercase"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
-                  {activeGate.chapterId}
-                </span>
+                <div className="flex items-center gap-2">
+                  <ReadAloudButton text={activeGate.prompt} compact />
+                  <span
+                    className="text-xs font-semibold uppercase"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    {activeGate.chapterId}
+                  </span>
+                </div>
               </div>
 
               <h3
@@ -811,10 +896,17 @@ export function GameShell({
           borderTop: '1px solid var(--game-panel-border)',
         }}
       >
-        <p className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-          <strong style={{ color: 'var(--ink-secondary)' }}>Kawalan:</strong>{' '}
-          {game.controlsHint}
-        </p>
+        <div className="space-y-1 text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+          <p>
+            <strong style={{ color: 'var(--ink-secondary)' }}>Kawalan:</strong>{' '}
+            {game.controlsHint}
+          </p>
+          <p className="text-[11px]">
+            Pintasan: <kbd className="rounded border px-1 py-0.5 font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-secondary)' }}>P</kbd> Jeda ·{' '}
+            <kbd className="rounded border px-1 py-0.5 font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-secondary)' }}>M</kbd> Bunyi ·{' '}
+            <kbd className="rounded border px-1 py-0.5 font-bold" style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-secondary)' }}>R</kbd> Mula Semula
+          </p>
+        </div>
         {controlsBar && <div className="flex flex-wrap items-center gap-2">{controlsBar}</div>}
       </div>
     </section>

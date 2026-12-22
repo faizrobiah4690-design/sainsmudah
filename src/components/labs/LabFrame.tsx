@@ -126,7 +126,13 @@ export function LabFrame({
             <button
               type="button"
               onClick={handleComplete}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              title="Sahkan bahawa anda telah menjalankan simulasi dan mencatat pemerhatian eksperimen ini."
+              aria-label={
+                completed
+                  ? 'Pemerhatian eksperimen telah disahkan'
+                  : 'Sahkan pemerhatian eksperimen selepas menjalankan simulasi'
+              }
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               style={{
                 backgroundColor: completed ? 'var(--success-soft)' : 'var(--accent-primary)',
                 color: completed ? 'var(--success)' : 'var(--ink-on-accent)',
@@ -137,7 +143,7 @@ export function LabFrame({
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>
-                {completed ? 'Makmal Selesai' : 'Tandakan Makmal Selesai'}
+                {completed ? 'Pemerhatian Disahkan' : 'Sahkan Pemerhatian Eksperimen'}
               </span>
             </button>
           )}

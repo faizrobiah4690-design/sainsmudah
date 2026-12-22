@@ -1,4 +1,10 @@
-import type { Chapter, ChapterProgress } from '../types/science';
+import type {
+  Chapter,
+  ChapterMasteryStatus,
+  ChapterProgress,
+  FormLevel,
+  PbdEstimate,
+} from '../types/science';
 
 export interface UasaGradeResult {
   grade: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -178,5 +184,157 @@ export function scoreStructuredAnswer(
     matched,
     missed,
     scoreRatio: matched.length / keywords.length,
+  };
+}
+
+/**
+ * Mengembalikan true jika pelajar pernah memulakan sekurang-kurangnya satu aktiviti dalam bab ini.
+ */
+export function hasChapterAttempt(progress: ChapterProgress | undefined): boolean {
+  if (!progress) return false;
+  return (
+    Object.keys(progress.quizAnswers).length > 0 ||
+    progress.labCompleted ||
+    progress.lessonsRead.length > 0
+  );
+}
+
+/**
+ * Menentukan status penguasaan bab yang jujur tanpa melabel bab belum mula sebagai lemah.
+ */
+export function getChapterMasteryStatus(
+  progress: ChapterProgress | undefined,
+  chapter: Chapter,
+  flaggedWeakIds: Set<string> = new Set(),
+): ChapterMasteryStatus {
+  const mastery = computeChapterMastery(progress, chapter);
+  if (mastery >= 82) {
+    return 'dikuasai';
+  }
+  if (flaggedWeakIds.has(chapter.id)) {
+    return 'perlu-ulang-kaji';
+  }
+  if (!hasChapterAttempt(progress)) {
+    return 'belum-mula';
+  }
+  if (Object.keys(progress?.quizAnswers ?? {}).length > 0 && mastery < 60) {
+    return 'perlu-ulang-kaji';
+  }
+  return 'sedang-belajar';
+}
+
+/**
+ * Menganggar Tahap Penguasaan PBD (TP1 hingga TP6) secara telus berdasarkan bukti latihan.
+ */
+export function estimatePbdLevel(
+  avgMastery: number,
+  attemptedChapters: number,
+  bestUasaPercent: number,
+): PbdEstimate {
+  const safeAvg = Number.isFinite(avgMastery) ? Math.max(0, Math.min(100, avgMastery)) : 0;
+  const safeUasa = Number.isFinite(bestUasaPercent)
+    ? Math.max(0, Math.min(100, bestUasaPercent))
+    : 0;
+
+  if (attemptedChapters === 0 && safeUasa === 0) {
+    return {
+      level: 1,
+      label: 'Belum Ada Bukti Latihan',
+      description: 'Mulakan baca nota, makmal maya atau kuiz bab untuk mendapatkan anggaran PBD sebenar.',
+    };
+  }
+
+  const scoreBasis =
+    safeUasa > 0 ? Math.round(safeAvg * 0.55 + safeUasa * 0.45) : Math.round(safeAvg);
+
+  if (scoreBasis >= 82) {
+    return {
+      level: 6,
+      label: 'Sangat Cemerlang',
+      description: 'Menguasai konsep Sains KSSM dengan menyeluruh dan bersedia untuk soalan KBAT UASA.',
+    };
+  }
+  if (scoreBasis >= 68) {
+    return {
+      level: 5,
+      label: 'Terpuji',
+      description: 'Kefahaman mantap dan konsisten. Fokus pada kata kunci pemeriksa untuk capai Skor A.',
+    };
+  }
+  if (scoreBasis >= 52) {
+    return {
+      level: 4,
+      label: 'Baik',
+      description: 'Mampu mengaplikasikan konsep asas dengan baik. Teruskan latihan soalan struktur.',
+    };
+  }
+  if (scoreBasis >= 36) {
+    return {
+      level: 3,
+      label: 'Memuaskan',
+      description: 'Memahami idea utama beberapa bab. Ulang kaji semula bab yang bertanda perlu perhatian.',
+    };
+  }
+  if (scoreBasis >= 20) {
+    return {
+      level: 2,
+      label: 'Asas',
+      description: 'Mula membina kefahaman asas. Gunakan analogi dan nota mikro setiap hari.',
+    };
+  }
+  return {
+    level: 1,
+    label: 'Belum Mencapai Tahap Asas',
+    description: 'Bukti penguasaan masih rendah. Mulakan dengan 1 nota mikro dan 2 soalan mudah hari ini.',
+  };
+}
+
+export interface FormScopedRescuePlanResult {
+  priorityChapters: Chapter[];
+  untouchedChapters: Chapter[];
+  readinessPercent: number;
+  targetGapToA: number;
+}
+
+/**
+ * Membina pelan pemulihan mengikut tingkatan aktif dan mengasingkan bab belum mula daripada bab lemah sebenar.
+ */
+export function buildFormScopedRescuePlan(
+  chapters: Chapter[],
+  form: FormLevel | 'all',
+  wrongChapterIds: string[],
+  progressMap: Record<string, ChapterProgress>,
+): FormScopedRescuePlanResult {
+  const scopedChapters = form === 'all' ? chapters : chapters.filter((c) => c.form === form);
+  const wrongSet = new Set(wrongChapterIds);
+  const readinessPercent = computeFormAverage(scopedChapters, progressMap);
+  const targetGapToA = Math.max(0, 82 - readinessPercent);
+
+  const priorityScored: Array<{ chapter: Chapter; flagged: boolean; mastery: number }> = [];
+  const untouchedChapters: Chapter[] = [];
+
+  for (const chapter of scopedChapters) {
+    const entry = progressMap[chapter.id];
+    const mastery = computeChapterMastery(entry, chapter);
+    const flagged = wrongSet.has(chapter.id);
+    const attempted = hasChapterAttempt(entry);
+
+    if (flagged || (attempted && mastery < 60)) {
+      priorityScored.push({ chapter, flagged, mastery });
+    } else if (!attempted) {
+      untouchedChapters.push(chapter);
+    }
+  }
+
+  priorityScored.sort((a, b) => {
+    if (a.flagged !== b.flagged) return a.flagged ? -1 : 1;
+    return a.mastery - b.mastery;
+  });
+
+  return {
+    priorityChapters: priorityScored.map((item) => item.chapter),
+    untouchedChapters,
+    readinessPercent,
+    targetGapToA,
   };
 }

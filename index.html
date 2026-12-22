@@ -30,6 +30,9 @@
           if (parsed && parsed.theme === 'dark') {
             document.documentElement.setAttribute('data-theme', 'dark');
           }
+          if (parsed && (parsed.fontSize === 'large' || parsed.fontSize === 'xlarge')) {
+            document.documentElement.setAttribute('data-font-scale', parsed.fontSize);
+          }
         } catch (e) {
           // Abaikan ralat localStorage jika mod peribadi aktif
         }

@@ -81,7 +81,7 @@ interface CoinItem {
 }
 
 interface EnemyUnit extends Rect {
-  kind: 'goomba' | 'koopa' | 'boss';
+  kind: 'pepijat-asid' | 'kumbang-virus' | 'boss';
   vx: number;
   minX: number;
   maxX: number;
@@ -317,14 +317,14 @@ function buildWorld(
         const patrolMin = cursor + margin + (ei * actualW) * 0.42;
         const patrolMax = Math.min(cursor + actualW - margin - 30, patrolMin + 170);
         if (patrolMax - patrolMin > 50) {
-          const isKoopa = (ei + levelNumber + gateCounter) % 3 === 0;
-          const speedBase = (isKoopa ? 78 : 62) * (0.9 + levelNumber * 0.04) * diffSpeed;
+          const isKumbangVirus = (ei + levelNumber + gateCounter) % 3 === 0;
+          const speedBase = (isKumbangVirus ? 78 : 62) * (0.9 + levelNumber * 0.04) * diffSpeed;
           enemies.push({
             x: patrolMin + (patrolMax - patrolMin) * 0.5,
-            y: GROUND_Y - (isKoopa ? 32 : 26),
-            w: isKoopa ? 30 : 28,
-            h: isKoopa ? 32 : 26,
-            kind: isKoopa ? 'koopa' : 'goomba',
+            y: GROUND_Y - (isKumbangVirus ? 32 : 26),
+            w: isKumbangVirus ? 30 : 28,
+            h: isKumbangVirus ? 32 : 26,
+            kind: isKumbangVirus ? 'kumbang-virus' : 'pepijat-asid',
             vx: ei % 2 === 0 ? speedBase : -speedBase,
             minX: patrolMin,
             maxX: patrolMax,
@@ -483,7 +483,7 @@ function buildWorld(
     ended: false,
     flagSlide: 0,
     bannerText: isBossLevel
-      ? 'Misi Akhir: Kalahkan Bos Mitos (3 HP)!'
+      ? 'Misi Akhir: Kalahkan Raksasa Karbon (3 HP)!'
       : 'Lompat blok [?] untuk Kuiz & Kuasa!',
     bannerTimer: 3.4,
   };
@@ -523,6 +523,9 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
   const [shieldActive, setShieldActive] = useState(false);
   const [fireAmmo, setFireAmmo] = useState(level.levelNumber === 11 ? 4 : 0);
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [activeGate, setActiveGate] = useState<ScienceGateQuestion | null>(null);
   const [result, setResult] = useState<GameRunResult | null>(null);
 
@@ -558,9 +561,6 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       }
       if (e.code === 'KeyF' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         keysRef.current.fire = true;
-      }
-      if (e.code === 'KeyP') {
-        setPaused((prev) => !prev);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -708,32 +708,36 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
 
       if (w.ended || w.pausedByGate) return;
 
+      const speedFactor = relaxModeRef.current ? 0.75 : 1;
+      const simDt = dt * speedFactor;
+
       if (w.bannerTimer > 0) w.bannerTimer = Math.max(0, w.bannerTimer - dt);
-      if (w.invulnTimer > 0) w.invulnTimer = Math.max(0, w.invulnTimer - dt);
-      if (w.fireCooldown > 0) w.fireCooldown = Math.max(0, w.fireCooldown - dt);
+      if (w.invulnTimer > 0) w.invulnTimer = Math.max(0, w.invulnTimer - simDt);
+      if (w.fireCooldown > 0) w.fireCooldown = Math.max(0, w.fireCooldown - simDt);
 
       // Update moving platforms
+      const platElapsed = elapsed * speedFactor;
       for (const p of w.platforms) {
         const oldX = p.x;
         const oldY = p.y;
-        p.x = p.baseX + Math.sin(elapsed * p.speed + p.phase) * p.rangeX;
-        p.y = p.baseY + Math.sin(elapsed * p.speed + p.phase) * p.rangeY;
+        p.x = p.baseX + Math.sin(platElapsed * p.speed + p.phase) * p.rangeX;
+        p.y = p.baseY + Math.sin(platElapsed * p.speed + p.phase) * p.rangeY;
         p.dx = p.x - oldX;
         p.dy = p.y - oldY;
       }
 
       // Bump / spring animations
       for (const b of w.blocks) {
-        if (b.bumpOffset > 0) b.bumpOffset = Math.max(0, b.bumpOffset - dt * 55);
+        if (b.bumpOffset > 0) b.bumpOffset = Math.max(0, b.bumpOffset - simDt * 55);
       }
       for (const s of w.springs) {
-        if (s.compress > 0) s.compress = Math.max(0, s.compress - dt * 32);
+        if (s.compress > 0) s.compress = Math.max(0, s.compress - simDt * 32);
       }
 
       // Floating texts
       for (let i = w.texts.length - 1; i >= 0; i -= 1) {
         const t = w.texts[i];
-        t.y += t.vy * dt;
+        t.y += t.vy * simDt;
         t.life -= dt;
         if (t.life <= 0) w.texts.splice(i, 1);
       }
@@ -749,14 +753,14 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       const friction = w.grounded ? 1600 : 420;
 
       if (moveLeft && !moveRight) {
-        w.pvx = Math.max(-maxSpeed, w.pvx - accel * dt);
+        w.pvx = Math.max(-maxSpeed, w.pvx - accel * simDt);
         w.facing = -1;
       } else if (moveRight && !moveLeft) {
-        w.pvx = Math.min(maxSpeed, w.pvx + accel * dt);
+        w.pvx = Math.min(maxSpeed, w.pvx + accel * simDt);
         w.facing = 1;
       } else {
-        if (w.pvx > 0) w.pvx = Math.max(0, w.pvx - friction * dt);
-        if (w.pvx < 0) w.pvx = Math.min(0, w.pvx + friction * dt);
+        if (w.pvx > 0) w.pvx = Math.max(0, w.pvx - friction * simDt);
+        if (w.pvx < 0) w.pvx = Math.min(0, w.pvx + friction * simDt);
       }
 
       // Fireball shot
@@ -779,14 +783,14 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       if (w.grounded) {
         w.coyoteTimer = 0.1;
       } else {
-        w.coyoteTimer = Math.max(0, w.coyoteTimer - dt);
+        w.coyoteTimer = Math.max(0, w.coyoteTimer - simDt);
       }
 
       const jumpJustPressed = jumpHeld && !w.jumpHeldPrev;
       if (jumpJustPressed) {
         w.jumpBufferTimer = 0.1;
       } else {
-        w.jumpBufferTimer = Math.max(0, w.jumpBufferTimer - dt);
+        w.jumpBufferTimer = Math.max(0, w.jumpBufferTimer - simDt);
       }
 
       if (w.jumpBufferTimer > 0 && w.coyoteTimer > 0) {
@@ -805,10 +809,10 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       w.jumpHeldPrev = jumpHeld;
 
       // Apply gravity
-      w.pvy = Math.min(720, w.pvy + w.gravity * dt);
+      w.pvy = Math.min(720, w.pvy + w.gravity * simDt);
 
       // Horizontal movement & solid collision
-      w.px += w.pvx * dt;
+      w.px += w.pvx * simDt;
       w.px = Math.max(8, Math.min(w.worldWidth - PLAYER_W - 20, w.px));
       const pRectH: Rect = { x: w.px, y: w.py, w: PLAYER_W, h: PLAYER_H };
 
@@ -831,7 +835,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
 
       // Vertical movement & solid collision
       const prevBottom = w.py + PLAYER_H;
-      w.py += w.pvy * dt;
+      w.py += w.pvy * simDt;
       w.grounded = false;
       const pRectV: Rect = { x: w.px, y: w.py, w: PLAYER_W, h: PLAYER_H };
 
@@ -951,10 +955,10 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       // Fireballs update & hit enemies
       for (let i = w.fireballs.length - 1; i >= 0; i -= 1) {
         const fb = w.fireballs[i];
-        fb.life -= dt;
-        fb.vy += 900 * dt;
-        fb.x += fb.vx * dt;
-        fb.y += fb.vy * dt;
+        fb.life -= simDt;
+        fb.vy += 900 * simDt;
+        fb.x += fb.vx * simDt;
+        fb.y += fb.vy * simDt;
         if (fb.y + fb.r >= GROUND_Y) {
           fb.y = GROUND_Y - fb.r;
           fb.vy = -260;
@@ -980,14 +984,14 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
                 w.texts.push({ x: e.x + e.w * 0.5, y: e.y, vy: -45, text: `+${pts}`, colorKey: 'emerald', life: 0.9 });
                 if (e.kind === 'boss') {
                   w.bossDefeated = true;
-                  w.bannerText = 'Bos Mitos Tumbang! Mara ke Bendera!';
+                  w.bannerText = 'Raksasa Karbon Tumbang! Mara ke Bendera!';
                   w.bannerTimer = 3.2;
                   playCorrect();
                 } else {
                   playCoin();
                 }
               } else {
-                w.bannerText = `Bos terkena Formula! Baki HP: ${e.hp}`;
+                w.bannerText = `Raksasa Karbon terkena Formula! Baki HP: ${e.hp}`;
                 w.bannerTimer = 1.8;
                 playHit();
               }
@@ -1001,11 +1005,11 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       // Update enemies
       const playerHitBox: Rect = { x: w.px + 2, y: w.py + 2, w: PLAYER_W - 4, h: PLAYER_H - 2 };
       for (const e of w.enemies) {
-        if (e.squashTimer > 0) e.squashTimer = Math.max(0, e.squashTimer - dt);
-        if (e.hurtTimer > 0) e.hurtTimer = Math.max(0, e.hurtTimer - dt);
+        if (e.squashTimer > 0) e.squashTimer = Math.max(0, e.squashTimer - simDt);
+        if (e.hurtTimer > 0) e.hurtTimer = Math.max(0, e.hurtTimer - simDt);
         if (!e.alive) continue;
 
-        e.x += e.vx * dt;
+        e.x += e.vx * simDt;
         if (e.x <= e.minX) {
           e.x = e.minX;
           e.vx = Math.abs(e.vx);
@@ -1016,7 +1020,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         for (const pipe of w.pipes) {
           if (rectsOverlap(e, pipe)) {
             e.vx = -e.vx;
-            e.x += e.vx * dt * 2;
+            e.x += e.vx * simDt * 2;
           }
         }
 
@@ -1041,14 +1045,14 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
               pool.burst(e.x + e.w * 0.5, e.y + e.h * 0.5, pal.gold, 10, 140, 180, 4, 0.42);
               if (e.kind === 'boss') {
                 w.bossDefeated = true;
-                w.bannerText = 'Bos Mitos Tumbang! Sentuh Bendera!';
+                w.bannerText = 'Raksasa Karbon Tumbang! Sentuh Bendera!';
                 w.bannerTimer = 3.2;
                 playCorrect();
               } else {
                 playCoin();
               }
             } else {
-              w.bannerText = `Pijak tepat! Baki HP Bos: ${e.hp}`;
+              w.bannerText = `Pijak tepat! Baki HP Raksasa Karbon: ${e.hp}`;
               w.bannerTimer = 1.8;
               pool.burst(e.x + e.w * 0.5, e.y + 8, pal.cyan, 10, 150, 140, 5, 0.42);
               playHit();
@@ -1062,7 +1066,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       // Flagpole win condition
       if (w.px + PLAYER_W >= w.flagX - 8 && w.px <= w.flagX + 26) {
         if (!w.bossDefeated) {
-          w.bannerText = 'Kalahkan Bos Mitos dahulu untuk menaikkan bendera!';
+          w.bannerText = 'Kalahkan Raksasa Karbon dahulu untuk menaikkan bendera!';
           w.bannerTimer = 2.0;
           w.px = w.flagX - PLAYER_W - 14;
           w.pvx = -120;
@@ -1091,6 +1095,11 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       const w = worldRef.current;
       const pal = readGamePalette();
       const biome = getBiomeColors(level.biomeKey, pal);
+      const isDark =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-theme') === 'dark';
+      const hudLight = isDark ? pal.ink : pal.panel;
+      const hudDark = isDark ? pal.space : pal.ink;
       const isNightBiome =
         level.biomeKey === 'space' ||
         level.biomeKey === 'prism' ||
@@ -1225,7 +1234,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
           ctx.lineWidth = 2;
           ctx.strokeRect(sx, sy, b.w, b.h);
           ctx.globalAlpha = pulse;
-          ctx.fillStyle = pal.ink;
+          ctx.fillStyle = hudDark;
           ctx.font = 'bold 20px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -1265,7 +1274,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         ctx.strokeStyle = pal.amber;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = hudDark;
         ctx.font = 'bold 9px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1334,21 +1343,21 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
           ctx.fillRect(sx + 38, drawY + 19, 6, 6);
           // Boss HP bar above head
           const barW = 58;
-          ctx.fillStyle = pal.ink;
+          ctx.fillStyle = hudDark;
           ctx.fillRect(sx, drawY - 24, barW, 7);
           ctx.fillStyle = pal.crimson;
           ctx.fillRect(sx + 1, drawY - 23, (barW - 2) * (e.hp / e.maxHp), 5);
-        } else if (e.kind === 'koopa') {
+        } else if (e.kind === 'kumbang-virus') {
           ctx.fillStyle = pal.cyan;
           ctx.beginPath();
           ctx.roundRect(sx, drawY, e.w, drawH, 8);
           ctx.fill();
-          ctx.strokeStyle = pal.ink;
+          ctx.strokeStyle = hudDark;
           ctx.lineWidth = 2;
           ctx.stroke();
           ctx.fillStyle = pal.gold;
           ctx.fillRect(sx + 6, drawY + 6, e.w - 12, 6);
-          ctx.fillStyle = pal.bgSurface;
+          ctx.fillStyle = hudLight;
           ctx.beginPath();
           ctx.arc(sx + (e.vx > 0 ? e.w - 8 : 8), drawY + 18, 4, 0, Math.PI * 2);
           ctx.fill();
@@ -1357,10 +1366,10 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
           ctx.beginPath();
           ctx.arc(sx + e.w * 0.5, drawY + drawH * 0.5, Math.min(e.w, drawH) * 0.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = pal.ink;
+          ctx.strokeStyle = hudDark;
           ctx.lineWidth = 2;
           ctx.stroke();
-          ctx.fillStyle = pal.bgSurface;
+          ctx.fillStyle = hudLight;
           ctx.fillRect(sx + 7, drawY + 7, 5, 5);
           ctx.fillRect(sx + 16, drawY + 7, 5, 5);
         }
@@ -1380,7 +1389,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         ctx.fill();
       }
 
-      // Player (Mario Scientist avatar)
+      // Player (Saintis Muda avatar)
       const px = w.px - camX;
       const py = w.py;
       const blink = w.invulnTimer > 0 && Math.floor(elapsed * 18) % 2 === 0;
@@ -1402,14 +1411,14 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         ctx.fillStyle = pal.crimson;
         ctx.fillRect(px + 2, py + 12, PLAYER_W - 4, 10);
         // Head
-        ctx.fillStyle = pal.panel;
+        ctx.fillStyle = hudLight;
         ctx.fillRect(px + 5, py + 4, PLAYER_W - 10, 12);
         // Cap
         ctx.fillStyle = pal.crimson;
         ctx.fillRect(px + 3, py, PLAYER_W - 6, 6);
         ctx.fillRect(w.facing === 1 ? px + 14 : px, py + 3, 14, 4);
         // Eye
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = hudDark;
         ctx.fillRect(w.facing === 1 ? px + 17 : px + 8, py + 7, 3, 4);
         // Boots animation
         const stride = w.grounded ? Math.sin(w.runCycle) * 4 : 3;
@@ -1424,6 +1433,8 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       // Floating score texts
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = hudDark;
       for (const t of w.texts) {
         ctx.globalAlpha = Math.max(0, Math.min(1, t.life));
         ctx.fillStyle =
@@ -1434,38 +1445,46 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
               : t.colorKey === 'cyan'
                 ? pal.cyan
                 : pal.crimson;
+        ctx.strokeText(t.text, t.x - camX, t.y);
         ctx.fillText(t.text, t.x - camX, t.y);
       }
       ctx.globalAlpha = 1;
 
-      // Top progress bar & transient banner
+      // Top progress bar & transient banner with crisp translucent pill backing
       const progress = Math.max(0, Math.min(1, w.px / w.flagX));
-      ctx.fillStyle = pal.bgSurface;
-      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.78;
       ctx.beginPath();
-      ctx.roundRect(14, 12, 210, 18, 9);
+      ctx.roundRect(14, 12, 210, 20, 10);
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.fillStyle = pal.accentPrimary;
       ctx.beginPath();
-      ctx.roundRect(16, 14, Math.max(8, 206 * progress), 14, 7);
+      ctx.roundRect(16, 14, Math.max(8, 206 * progress), 16, 8);
       ctx.fill();
-      ctx.fillStyle = pal.inkPrimary;
+      // Inner pill behind label so text stays high-contrast over both bar & track
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.roundRect(20, 15, 78, 14, 7);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = hudLight;
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`Jarak: ${Math.round(progress * 100)}%`, 24, 21);
+      ctx.fillText(`Jarak: ${Math.round(progress * 100)}%`, 26, 22);
 
       if (w.bannerTimer > 0 && w.bannerText) {
         ctx.globalAlpha = Math.min(1, w.bannerTimer);
-        ctx.fillStyle = pal.bgSurface;
+        ctx.fillStyle = pal.space;
         ctx.beginPath();
-        ctx.roundRect(width * 0.5 - 190, 40, 380, 28, 12);
+        ctx.roundRect(width * 0.5 - 196, 40, 392, 28, 12);
         ctx.fill();
         ctx.strokeStyle = pal.accentPrimary;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = pal.inkPrimary;
+        ctx.fillStyle = hudLight;
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(w.bannerText, width * 0.5, 54);
@@ -1492,6 +1511,8 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={lives}
       combo={combo}
@@ -1539,7 +1560,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
             onPointerUp={() => setTouchKey('left', false)}
             onPointerLeave={() => setTouchKey('left', false)}
             onPointerCancel={() => setTouchKey('left', false)}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer select-none touch-none"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer select-none touch-none"
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--ink-primary)',
@@ -1556,7 +1577,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
             onPointerUp={() => setTouchKey('right', false)}
             onPointerLeave={() => setTouchKey('right', false)}
             onPointerCancel={() => setTouchKey('right', false)}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer select-none touch-none"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer select-none touch-none"
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--ink-primary)',
@@ -1573,7 +1594,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
             onPointerUp={() => setTouchKey('jump', false)}
             onPointerLeave={() => setTouchKey('jump', false)}
             onPointerCancel={() => setTouchKey('jump', false)}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer select-none touch-none"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer select-none touch-none"
             style={{
               backgroundColor: 'var(--accent-primary)',
               color: 'var(--ink-on-accent)',
@@ -1590,7 +1611,7 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
             onPointerUp={() => setTouchKey('fire', false)}
             onPointerLeave={() => setTouchKey('fire', false)}
             onPointerCancel={() => setTouchKey('fire', false)}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer select-none touch-none disabled:opacity-45"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer select-none touch-none disabled:opacity-45"
             style={{
               backgroundColor: 'var(--theme-f3-soft)',
               color: 'var(--theme-f3)',

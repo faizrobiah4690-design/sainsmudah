@@ -2,14 +2,99 @@ import type {
   AppPreferences,
   ChapterProgress,
   FlashcardConfidence,
+  FontScale,
+  FormLevel,
   GameDifficulty,
   GameLevelProgress,
+  StudentProfile,
   UasaAttempt,
   UserProgress,
 } from '../types/science';
 
 export const PROGRESS_STORAGE_KEY = 'sainsmudah_progress_v1';
 export const PREFS_STORAGE_KEY = 'sainsmudah_prefs_v1';
+export const PROFILES_STORAGE_KEY = 'sainsmudah_profiles_v1';
+export const PARENT_PIN_STORAGE_KEY = 'sainsmudah_parent_pin_v1';
+export const MAX_PROFILES = 5;
+
+const PARENT_PIN_SALT = 'sainsmudah-pin-v1:';
+const PARENT_PIN_REGEX = /^\d{4}$/;
+
+function hashParentPin(pin: string): string {
+  const input = `${PARENT_PIN_SALT}${pin}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0xdeadbeef ^ input.length;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 = Math.imul(h2 ^ ch, 0x85ebca6b);
+  }
+  h1 = (h1 ^ (h1 >>> 16)) >>> 0;
+  h2 = (h2 ^ (h2 >>> 13)) >>> 0;
+  return `v1:${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export function hasParentPin(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem(PARENT_PIN_STORAGE_KEY);
+    return typeof raw === 'string' && raw.startsWith('v1:') && raw.length > 10;
+  } catch {
+    return false;
+  }
+}
+
+export function setParentPin(pin: string): boolean {
+  if (!PARENT_PIN_REGEX.test(pin)) return false;
+  if (typeof window === 'undefined') return false;
+  try {
+    window.localStorage.setItem(PARENT_PIN_STORAGE_KEY, hashParentPin(pin));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function verifyParentPin(pin: string): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const stored = window.localStorage.getItem(PARENT_PIN_STORAGE_KEY);
+    if (!stored) return true;
+    if (!PARENT_PIN_REGEX.test(pin)) return false;
+    return stored === hashParentPin(pin);
+  } catch {
+    return true;
+  }
+}
+
+export function clearParentPin(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(PARENT_PIN_STORAGE_KEY);
+  } catch {
+    // Abaikan jika storan disekat oleh tetapan pelayar
+  }
+}
+
+export interface ProfilesStore {
+  activeProfileId: string;
+  profiles: StudentProfile[];
+}
+
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isSafeKey(key: string): boolean {
+  return key.length > 0 && !UNSAFE_OBJECT_KEYS.has(key);
+}
+
+function sanitizeFormLevel(value: unknown): FormLevel | 'all' {
+  return value === 1 || value === 2 || value === 3 ? value : 'all';
+}
+
+function sanitizeFontScale(value: unknown): FontScale {
+  return value === 'large' || value === 'xlarge' ? value : 'normal';
+}
 
 export function createDefaultProgress(): UserProgress {
   return {
@@ -36,6 +121,8 @@ export function createDefaultPreferences(): AppPreferences {
   return {
     dlpMode: false,
     theme: 'light',
+    selectedForm: 'all',
+    fontSize: 'normal',
   };
 }
 
@@ -73,7 +160,7 @@ function sanitizeChapterProgress(raw: unknown): Record<string, ChapterProgress> 
   const result: Record<string, ChapterProgress> = {};
 
   for (const [chapterId, entry] of Object.entries(raw)) {
-    if (!isPlainObject(entry)) continue;
+    if (!isSafeKey(chapterId) || !isPlainObject(entry)) continue;
     const lessonsRead = Array.isArray(entry.lessonsRead)
       ? entry.lessonsRead.filter((item): item is string => typeof item === 'string')
       : [];
@@ -81,7 +168,7 @@ function sanitizeChapterProgress(raw: unknown): Record<string, ChapterProgress> 
     const quizAnswers: Record<string, { correct: boolean; attempts: number }> = {};
     if (isPlainObject(entry.quizAnswers)) {
       for (const [qId, qVal] of Object.entries(entry.quizAnswers)) {
-        if (!isPlainObject(qVal)) continue;
+        if (!isSafeKey(qId) || !isPlainObject(qVal)) continue;
         quizAnswers[qId] = {
           correct: Boolean(qVal.correct),
           attempts:
@@ -150,6 +237,7 @@ function sanitizeFlashcardRatings(raw: unknown): Record<string, FlashcardConfide
   if (!isPlainObject(raw)) return {};
   const result: Record<string, FlashcardConfidence> = {};
   for (const [key, val] of Object.entries(raw)) {
+    if (!isSafeKey(key)) continue;
     if (val === 'hard' || val === 'good' || val === 'easy') {
       result[key] = val;
     }
@@ -164,7 +252,7 @@ function sanitizeGameProgress(raw: unknown): Record<string, GameLevelProgress> {
   const result: Record<string, GameLevelProgress> = {};
 
   for (const [key, entry] of Object.entries(raw)) {
-    if (!isPlainObject(entry)) continue;
+    if (!isSafeKey(key) || !isPlainObject(entry)) continue;
     const completedSet = new Set<GameDifficulty>();
     if (Array.isArray(entry.completedDifficulties)) {
       for (const item of entry.completedDifficulties) {
@@ -276,6 +364,8 @@ export function loadPreferences(): AppPreferences {
     return {
       dlpMode: Boolean(parsed.dlpMode),
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      selectedForm: sanitizeFormLevel(parsed.selectedForm),
+      fontSize: sanitizeFontScale(parsed.fontSize),
     };
   } catch {
     return createDefaultPreferences();
@@ -291,8 +381,18 @@ export function applyThemeToDocument(theme: 'light' | 'dark'): void {
   }
 }
 
+export function applyFontScaleToDocument(fontSize: FontScale): void {
+  if (typeof document === 'undefined') return;
+  if (fontSize === 'normal') {
+    document.documentElement.removeAttribute('data-font-scale');
+  } else {
+    document.documentElement.setAttribute('data-font-scale', fontSize);
+  }
+}
+
 export function savePreferences(prefs: AppPreferences): void {
   applyThemeToDocument(prefs.theme);
+  applyFontScaleToDocument(prefs.fontSize);
   try {
     const serialized = JSON.stringify(prefs);
     window.localStorage.setItem(PREFS_STORAGE_KEY, serialized);
@@ -300,6 +400,216 @@ export function savePreferences(prefs: AppPreferences): void {
   } catch {
     // Abaikan jika storan disekat oleh tetapan pelayar
   }
+}
+
+function seedDefaultProfilesStore(): ProfilesStore {
+  const initialProgress = loadProgress();
+  const initialPrefs = loadPreferences();
+  const nowIso = new Date().toISOString();
+  const defaultProfile: StudentProfile = {
+    id: 'default',
+    name: initialProgress.studentName || 'Pelajar Hebat',
+    form: initialPrefs.selectedForm,
+    progress: initialProgress,
+    updatedAt: nowIso,
+  };
+  return {
+    activeProfileId: 'default',
+    profiles: [defaultProfile],
+  };
+}
+
+function sanitizeProfilesStore(raw: unknown): ProfilesStore | null {
+  if (!isPlainObject(raw) || !Array.isArray(raw.profiles)) return null;
+  const seenIds = new Set<string>();
+  const profiles: StudentProfile[] = [];
+
+  for (const item of raw.profiles) {
+    if (!isPlainObject(item)) continue;
+    if (typeof item.id !== 'string' || !isSafeKey(item.id) || seenIds.has(item.id)) continue;
+    const progress = sanitizeProgress(item.progress);
+    if (!progress) continue;
+    const cleanName =
+      typeof item.name === 'string' && item.name.trim().length > 0
+        ? item.name.trim().slice(0, 32)
+        : progress.studentName;
+    seenIds.add(item.id);
+    profiles.push({
+      id: item.id,
+      name: cleanName,
+      form: sanitizeFormLevel(item.form),
+      progress: {
+        ...progress,
+        studentName: cleanName,
+      },
+      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
+    });
+    if (profiles.length >= MAX_PROFILES) break;
+  }
+
+  if (profiles.length === 0) return null;
+
+  const requestedActiveId =
+    typeof raw.activeProfileId === 'string' && isSafeKey(raw.activeProfileId)
+      ? raw.activeProfileId
+      : profiles[0].id;
+  const activeExists = profiles.some((p) => p.id === requestedActiveId);
+
+  return {
+    activeProfileId: activeExists ? requestedActiveId : profiles[0].id,
+    profiles,
+  };
+}
+
+export function loadProfilesStore(): ProfilesStore {
+  try {
+    const raw = window.localStorage.getItem(PROFILES_STORAGE_KEY);
+    if (!raw) return seedDefaultProfilesStore();
+    const parsed: unknown = JSON.parse(raw);
+    return sanitizeProfilesStore(parsed) ?? seedDefaultProfilesStore();
+  } catch {
+    return seedDefaultProfilesStore();
+  }
+}
+
+export function saveProfilesStore(store: ProfilesStore): void {
+  try {
+    window.localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Abaikan jika storan disekat oleh tetapan pelayar
+  }
+}
+
+export function createProfile(
+  store: ProfilesStore,
+  name: string,
+  form: FormLevel | 'all',
+): { store: ProfilesStore; created: StudentProfile | null; error?: string } {
+  if (store.profiles.length >= MAX_PROFILES) {
+    return {
+      store,
+      created: null,
+      error: `Maksimum ${MAX_PROFILES} profil pelajar dibenarkan pada satu peranti.`,
+    };
+  }
+
+  const cleanName = name.trim().slice(0, 32);
+  if (cleanName.length === 0) {
+    return {
+      store,
+      created: null,
+      error: 'Sila masukkan nama profil pelajar.',
+    };
+  }
+
+  const safeForm = sanitizeFormLevel(form);
+  const id = `profile-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const freshProgress: UserProgress = {
+    ...createDefaultProgress(),
+    studentName: cleanName,
+  };
+  const created: StudentProfile = {
+    id,
+    name: cleanName,
+    form: safeForm,
+    progress: freshProgress,
+    updatedAt: new Date().toISOString(),
+  };
+
+  return {
+    store: {
+      ...store,
+      profiles: [...store.profiles, created],
+    },
+    created,
+  };
+}
+
+export function deleteProfile(
+  store: ProfilesStore,
+  profileId: string,
+): { store: ProfilesStore; error?: string } {
+  if (!isSafeKey(profileId)) {
+    return { store, error: 'ID profil tidak sah.' };
+  }
+  if (store.profiles.length <= 1) {
+    return {
+      store,
+      error: 'Sekurang-kurangnya satu profil pelajar mesti dikekalkan.',
+    };
+  }
+  const exists = store.profiles.some((p) => p.id === profileId);
+  if (!exists) {
+    return { store, error: 'Profil tidak dijumpai.' };
+  }
+  const remaining = store.profiles.filter((p) => p.id !== profileId);
+  const nextActiveId =
+    store.activeProfileId === profileId ? remaining[0].id : store.activeProfileId;
+
+  return {
+    store: {
+      activeProfileId: nextActiveId,
+      profiles: remaining,
+    },
+  };
+}
+
+export function syncActiveProfile(
+  store: ProfilesStore,
+  progress: UserProgress,
+  form: FormLevel | 'all',
+): ProfilesStore {
+  const safeForm = sanitizeFormLevel(form);
+  const cleanName = progress.studentName.trim().slice(0, 32) || 'Pelajar Hebat';
+  const nowIso = new Date().toISOString();
+  const hasActive = store.profiles.some((p) => p.id === store.activeProfileId);
+
+  if (!hasActive) {
+    if (store.profiles.length === 0) {
+      return {
+        activeProfileId: 'default',
+        profiles: [
+          {
+            id: 'default',
+            name: cleanName,
+            form: safeForm,
+            progress: { ...progress, studentName: cleanName },
+            updatedAt: nowIso,
+          },
+        ],
+      };
+    }
+    const fallbackId = store.profiles[0].id;
+    return {
+      activeProfileId: fallbackId,
+      profiles: store.profiles.map((p) =>
+        p.id === fallbackId
+          ? {
+              ...p,
+              name: cleanName,
+              form: safeForm,
+              progress: { ...progress, studentName: cleanName },
+              updatedAt: nowIso,
+            }
+          : p,
+      ),
+    };
+  }
+
+  return {
+    ...store,
+    profiles: store.profiles.map((p) =>
+      p.id === store.activeProfileId
+        ? {
+            ...p,
+            name: cleanName,
+            form: safeForm,
+            progress: { ...progress, studentName: cleanName },
+            updatedAt: nowIso,
+          }
+        : p,
+    ),
+  };
 }
 
 /**
@@ -382,6 +692,8 @@ export function importProgressJson(rawJson: string): ImportProgressResult {
       importedPrefs = {
         dlpMode: Boolean(parsed.prefs.dlpMode),
         theme: parsed.prefs.theme === 'dark' ? 'dark' : 'light',
+        selectedForm: sanitizeFormLevel(parsed.prefs.selectedForm),
+        fontSize: sanitizeFontScale(parsed.prefs.fontSize),
       };
     }
 

@@ -191,6 +191,9 @@ export function CelestialBlasterGame(props: GameEngineProps) {
   const [novaPct, setNovaPct] = useState(25);
   const [autoFire, setAutoFire] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [activeGate, setActiveGate] = useState<ScienceGateQuestion | null>(null);
   const [result, setResult] = useState<GameRunResult | null>(null);
 
@@ -232,7 +235,6 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         keysRef.current.fire = true;
         e.preventDefault();
       }
-      if (e.code === 'KeyP') setPaused((p) => !p);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') keysRef.current.left = false;
@@ -385,9 +387,12 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       const pal = readGamePalette();
       poolRef.current.update(dt);
 
+      const speedFactor = relaxModeRef.current ? 0.75 : 1;
+      const simDt = dt * speedFactor;
+
       // Starfield always drifts lightly
       for (const star of st.stars) {
-        star.y += star.speed * (st.pausedByGate ? 0.15 : 1) * dt;
+        star.y += star.speed * (st.pausedByGate ? 0.15 : 1) * simDt;
         if (star.y > GAME_HEIGHT) {
           star.y = -4;
           star.x = nextRand(st) * GAME_WIDTH;
@@ -396,20 +401,20 @@ export function CelestialBlasterGame(props: GameEngineProps) {
 
       if (st.ended || st.pausedByGate) return;
 
-      if (st.invulnTimer > 0) st.invulnTimer = Math.max(0, st.invulnTimer - dt);
-      if (st.fireCooldown > 0) st.fireCooldown = Math.max(0, st.fireCooldown - dt);
+      if (st.invulnTimer > 0) st.invulnTimer = Math.max(0, st.invulnTimer - simDt);
+      if (st.fireCooldown > 0) st.fireCooldown = Math.max(0, st.fireCooldown - simDt);
       if (st.feedbackTimer > 0) st.feedbackTimer = Math.max(0, st.feedbackTimer - dt);
       if (st.novaRing > 0) {
-        st.novaRing += dt * 980;
+        st.novaRing += simDt * 980;
         if (st.novaRing > GAME_WIDTH * 1.15) st.novaRing = 0;
       }
 
       // Keyboard movement
       const speed = 340;
-      if (keysRef.current.left) st.px -= speed * dt;
-      if (keysRef.current.right) st.px += speed * dt;
-      if (keysRef.current.up) st.py -= speed * dt;
-      if (keysRef.current.down) st.py += speed * dt;
+      if (keysRef.current.left) st.px -= speed * simDt;
+      if (keysRef.current.right) st.px += speed * simDt;
+      if (keysRef.current.up) st.py -= speed * simDt;
+      if (keysRef.current.down) st.py += speed * simDt;
       st.px = Math.max(30, Math.min(GAME_WIDTH - 30, st.px));
       st.py = Math.max(120, Math.min(GAME_HEIGHT - 36, st.py));
 
@@ -425,7 +430,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
 
       // Spawn classification targets when boss not active
       if (!st.boss.active) {
-        st.spawnTimer -= dt;
+        st.spawnTimer -= simDt;
         if (st.spawnTimer <= 0 && st.targets.length < 7) {
           st.spawnTimer = Math.max(0.7, 1.35 / diff.speed);
           const isCorrect = nextRand(st) < 0.56;
@@ -449,11 +454,11 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       } else {
         // Boss logic
         const b = st.boss;
-        if (b.hurtTimer > 0) b.hurtTimer = Math.max(0, b.hurtTimer - dt);
+        if (b.hurtTimer > 0) b.hurtTimer = Math.max(0, b.hurtTimer - simDt);
         if (b.y < 86) {
-          b.y += 95 * dt;
+          b.y += 95 * simDt;
         } else {
-          b.x += b.vx * dt;
+          b.x += b.vx * simDt;
           if (b.x < 40) {
             b.x = 40;
             b.vx = Math.abs(b.vx);
@@ -461,7 +466,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
             b.x = GAME_WIDTH - 40 - b.w;
             b.vx = -Math.abs(b.vx);
           }
-          b.fireTimer -= dt;
+          b.fireTimer -= simDt;
           if (b.fireTimer <= 0) {
             b.fireTimer = Math.max(0.7, 1.55 / diff.speed);
             const spread = level.levelNumber >= 6 ? [-90, 0, 90] : [-55, 55];
@@ -481,8 +486,8 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       // Advance bullets & collisions
       for (let i = st.bullets.length - 1; i >= 0; i -= 1) {
         const bul = st.bullets[i];
-        bul.x += bul.vx * dt;
-        bul.y += bul.vy * dt;
+        bul.x += bul.vx * simDt;
+        bul.y += bul.vy * simDt;
         if (bul.y < -20 || bul.y > GAME_HEIGHT + 20 || bul.x < -20 || bul.x > GAME_WIDTH + 20) {
           st.bullets.splice(i, 1);
           continue;
@@ -586,8 +591,8 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       // Move targets & handle player collision
       for (let ti = st.targets.length - 1; ti >= 0; ti -= 1) {
         const t = st.targets[ti];
-        t.y += t.vy * dt;
-        t.x += Math.sin(elapsed * 2.2 + t.phase) * t.vx * dt;
+        t.y += t.vy * simDt;
+        t.x += Math.sin(elapsed * 2.2 + t.phase) * t.vx * simDt;
         t.x = Math.max(12, Math.min(GAME_WIDTH - t.w - 12, t.x));
         if (
           st.px > t.x - 14 &&
@@ -622,6 +627,11 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       const st = stateRef.current;
       const pal = readGamePalette();
       const biome = getBiomeColors(level.biomeKey, pal);
+      const isDark =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-theme') === 'dark';
+      const hudLight = isDark ? pal.ink : pal.panel;
+      const hudDark = isDark ? pal.space : pal.ink;
 
       // Background gradient
       const bg = ctx.createLinearGradient(0, 0, 0, height);
@@ -632,7 +642,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
 
       // Twinkling starfield
       for (const s of st.stars) {
-        ctx.fillStyle = pal.bgSurface;
+        ctx.fillStyle = hudLight;
         ctx.globalAlpha = 0.35 + (s.r / 3) * 0.6;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -701,7 +711,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         ctx.arc(b.x + b.w * 0.5, b.y + b.h * 0.52, 6, 0, Math.PI * 2);
         ctx.fill();
         // Boss HP bar
-        ctx.fillStyle = pal.ink;
+        ctx.fillStyle = hudDark;
         ctx.fillRect(b.x, b.y - 16, b.w, 8);
         ctx.fillStyle = pal.danger;
         ctx.fillRect(b.x + 1, b.y - 15, Math.max(0, (b.w - 2) * (b.hp / b.maxHp)), 6);
@@ -721,7 +731,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         } else {
           ctx.fillStyle = pal.cyan;
           ctx.fillRect(bul.x - 2.5, bul.y - 9, 5, 16);
-          ctx.fillStyle = pal.bgSurface;
+          ctx.fillStyle = hudLight;
           ctx.fillRect(bul.x - 1, bul.y - 7, 2, 12);
         }
       }
@@ -749,7 +759,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         ctx.lineTo(-22, 16);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = pal.bgSurface;
+        ctx.strokeStyle = hudLight;
         ctx.lineWidth = 2;
         ctx.stroke();
         // Cockpit
@@ -763,9 +773,9 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       // Particles
       poolRef.current.draw(ctx);
 
-      // Top Live Science Rule Banner
-      ctx.fillStyle = pal.bgSurface;
-      ctx.globalAlpha = 0.92;
+      // Top Live Science Rule Banner (translucent dark backing for both themes)
+      ctx.fillStyle = pal.space;
+      ctx.globalAlpha = 0.82;
       ctx.beginPath();
       ctx.roundRect(14, 10, width - 28, 38, 12);
       ctx.fill();
@@ -773,7 +783,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       ctx.strokeStyle = st.boss.active ? pal.danger : pal.accentPrimary;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = pal.inkPrimary;
+      ctx.fillStyle = hudLight;
       ctx.font = 'bold 13px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -791,19 +801,22 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         );
       }
 
-      // Crisp 1-line feedback banner at bottom
+      // Crisp 1-line feedback banner at bottom (high contrast in light & dark mode)
       if (st.feedbackTimer > 0 && st.feedbackText) {
         ctx.globalAlpha = Math.min(1, st.feedbackTimer);
-        ctx.fillStyle =
-          st.feedbackKind === 'good'
-            ? pal.success
-            : st.feedbackKind === 'bad'
-              ? pal.danger
-              : pal.ink;
+        ctx.fillStyle = pal.space;
         ctx.beginPath();
         ctx.roundRect(width * 0.5 - 220, height - 34, 440, 24, 10);
         ctx.fill();
-        ctx.fillStyle = pal.inkOnAccent;
+        ctx.strokeStyle =
+          st.feedbackKind === 'good'
+            ? pal.emerald
+            : st.feedbackKind === 'bad'
+              ? pal.crimson
+              : pal.cyan;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = hudLight;
         ctx.font = 'bold 11px sans-serif';
         ctx.fillText(st.feedbackText, width * 0.5, height - 22);
         ctx.globalAlpha = 1;
@@ -835,6 +848,8 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={lives}
       combo={combo}
@@ -869,7 +884,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
               stateRef.current.autoFire = next;
               setAutoFire(next);
             }}
-            className="rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
+            className="min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer"
             style={{
               backgroundColor: autoFire ? 'var(--theme-f2-soft)' : 'var(--bg-surface)',
               color: autoFire ? 'var(--theme-f2)' : 'var(--ink-primary)',
@@ -882,7 +897,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
             type="button"
             disabled={novaPct < 100}
             onClick={triggerSuperNova}
-            className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-45"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-45"
             style={{
               backgroundColor: novaPct >= 100 ? 'var(--accent-gold)' : 'var(--bg-surface)',
               color: novaPct >= 100 ? 'var(--ink-primary)' : 'var(--ink-muted)',

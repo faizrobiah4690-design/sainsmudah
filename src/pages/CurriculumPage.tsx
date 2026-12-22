@@ -4,8 +4,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../data';
 import { getChapterMedia } from '../data/chapterMedia';
-import { computeChapterMastery } from '../lib/mastery';
-import type { FormLevel } from '../types/science';
+import { computeChapterMastery, getChapterMasteryStatus } from '../lib/mastery';
+import type { ChapterMasteryStatus, FormLevel } from '../types/science';
 
 function ChapterThumbnail({
   chapterId,
@@ -66,6 +66,40 @@ function parseFormParam(raw: string | null): 'all' | FormLevel {
   return 'all';
 }
 
+function getStatusBadge(status: ChapterMasteryStatus): {
+  label: string;
+  bg: string;
+  color: string;
+} {
+  switch (status) {
+    case 'dikuasai':
+      return {
+        label: 'Dikuasai',
+        bg: 'var(--success-soft)',
+        color: 'var(--success)',
+      };
+    case 'perlu-ulang-kaji':
+      return {
+        label: 'Perlu Ulang Kaji',
+        bg: 'var(--danger-soft)',
+        color: 'var(--danger)',
+      };
+    case 'sedang-belajar':
+      return {
+        label: 'Sedang Belajar',
+        bg: 'var(--accent-primary-soft)',
+        color: 'var(--accent-primary)',
+      };
+    case 'belum-mula':
+    default:
+      return {
+        label: 'Belum Dimulakan',
+        bg: 'var(--bg-muted)',
+        color: 'var(--ink-muted)',
+      };
+  }
+}
+
 function getFormStyle(form: FormLevel): { color: string; soft: string } {
   if (form === 1) return { color: 'var(--theme-f1)', soft: 'var(--theme-f1-soft)' };
   if (form === 2) return { color: 'var(--theme-f2)', soft: 'var(--theme-f2-soft)' };
@@ -73,15 +107,19 @@ function getFormStyle(form: FormLevel): { color: string; soft: string } {
 }
 
 export function CurriculumPage() {
-  const { prefs, progress } = useApp();
+  const { prefs, progress, setSelectedForm } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
-  const formFilter = parseFormParam(searchParams.get('form'));
+  const rawFormParam = searchParams.get('form');
+  const formFilter: 'all' | FormLevel = rawFormParam
+    ? parseFormParam(rawFormParam)
+    : prefs.selectedForm;
 
   const [query, setQuery] = useState('');
   const [onlyLabs, setOnlyLabs] = useState(false);
   const [onlyReview, setOnlyReview] = useState(false);
 
   const handleFormTab = (val: 'all' | FormLevel) => {
+    setSelectedForm(val);
     if (val === 'all') {
       searchParams.delete('form');
       setSearchParams(searchParams, { replace: true });
@@ -98,8 +136,8 @@ export function CurriculumPage() {
       if (formFilter !== 'all' && ch.form !== formFilter) return false;
       if (onlyLabs && !ch.labId) return false;
 
-      const mastery = computeChapterMastery(progress.chapters[ch.id], ch);
-      if (onlyReview && mastery >= 60 && !weakSet.has(ch.id)) return false;
+      const status = getChapterMasteryStatus(progress.chapters[ch.id], ch, weakSet);
+      if (onlyReview && status !== 'perlu-ulang-kaji') return false;
 
       if (q) {
         const haystack = `${ch.title} ${ch.titleEn} ${ch.theme} ${ch.bigIdea} bab ${ch.number}`.toLowerCase();
@@ -154,6 +192,19 @@ export function CurriculumPage() {
             );
           })}
         </div>
+
+        {formFilter === 'all' && (
+          <p
+            className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              borderColor: 'var(--accent-gold)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            Tip: Pilih Tingkatan 1, 2, atau 3 supaya pilihan ini disimpan di semua bahagian aplikasi.
+          </p>
+        )}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
@@ -224,9 +275,11 @@ export function CurriculumPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredChapters.map((chapter) => {
+            const weakSet = new Set(progress.diagnosticWeakIds);
             const mastery = computeChapterMastery(progress.chapters[chapter.id], chapter);
+            const status = getChapterMasteryStatus(progress.chapters[chapter.id], chapter, weakSet);
+            const badge = getStatusBadge(status);
             const style = getFormStyle(chapter.form);
-            const isWeak = progress.diagnosticWeakIds.includes(chapter.id);
 
             return (
               <Link
@@ -253,7 +306,7 @@ export function CurriculumPage() {
                       T{chapter.form} · Bab {chapter.number}
                     </span>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {chapter.labId && (
                         <span
                           className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold"
@@ -266,17 +319,15 @@ export function CurriculumPage() {
                           Makmal
                         </span>
                       )}
-                      {isWeak && (
-                        <span
-                          className="rounded-md px-2 py-0.5 text-xs font-bold"
-                          style={{
-                            backgroundColor: 'var(--danger-soft)',
-                            color: 'var(--danger)',
-                          }}
-                        >
-                          Fokus
-                        </span>
-                      )}
+                      <span
+                        className="rounded-md px-2 py-0.5 text-xs font-bold"
+                        style={{
+                          backgroundColor: badge.bg,
+                          color: badge.color,
+                        }}
+                      >
+                        {badge.label}
+                      </span>
                     </div>
                   </div>
 

@@ -63,6 +63,7 @@ export interface GameMetadata {
   titleEn: string;
   tagline: string;
   genre: string;
+  timingLabel: string;
   featured: boolean;
   controlsHint: string;
   accentVar: string;

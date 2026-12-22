@@ -60,17 +60,8 @@ export function InteractiveSlotsStudio({
         <div className="text-xs font-bold sm:text-sm" style={{ color: 'var(--ink-primary)' }}>
           {labDone
             ? 'Aktiviti interaktif bab ini telah diselesaikan (+30 XP & +15 Syiling).'
-            : 'Cuba simulasi dan permainan interaktif di bawah untuk meraih +30 XP dan mengukuhkan kefahaman.'}
+            : 'Selesaikan aktiviti Makmal Maya, Susun & Kelaskan, Bina Ayat UASA, atau Mitos/Fakta untuk melengkapkan slot ini (+30 XP).'}
         </div>
-        {!labDone && (
-          <button
-            type="button"
-            onClick={onComplete}
-            className="pill-cta px-4 py-2 text-xs"
-          >
-            Tandakan Slot Selesai (+30 XP)
-          </button>
-        )}
       </div>
 
       {availableSlots.length > 0 && (

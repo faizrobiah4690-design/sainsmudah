@@ -149,6 +149,9 @@ export function AlkimiaReaksiGame({
   const totalNeeded = recipeTarget * totalRecipes;
 
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(diffConfig.lives);
   const [combo, setCombo] = useState(0);
@@ -293,12 +296,6 @@ export function AlkimiaReaksiGame({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'p' || e.key === 'P') {
-        if (!activeGate && !result) {
-          setPaused((prev) => !prev);
-        }
-        return;
-      }
       if (paused || activeGate || result) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
@@ -391,15 +388,17 @@ export function AlkimiaReaksiGame({
 
       if (s.phase !== 'playing') return;
 
+      const simDt = dt * (relaxModeRef.current ? 0.75 : 1);
+
       // Smooth beaker glide
       const targetX = LANE_CENTERS[s.targetLane];
-      s.beakerX += (targetX - s.beakerX) * Math.min(1, dt * 16);
+      s.beakerX += (targetX - s.beakerX) * Math.min(1, simDt * 16);
 
       const wave = wavesRef.current[Math.min(s.recipeIdx, wavesRef.current.length - 1)];
       const baseSpeed = (112 + level.levelNumber * 8 + s.recipeIdx * 16) * diffConfig.speed;
       const spawnInterval = Math.max(0.58, 1.32 / diffConfig.speed - level.levelNumber * 0.03);
 
-      s.spawnTimer -= dt;
+      s.spawnTimer -= simDt;
       if (s.spawnTimer <= 0 && s.orbs.length < 7) {
         s.spawnTimer = spawnInterval;
         const lane = Math.floor(nextRand(s) * LANE_COUNT);
@@ -437,8 +436,8 @@ export function AlkimiaReaksiGame({
 
       for (let i = s.orbs.length - 1; i >= 0; i -= 1) {
         const orb = s.orbs[i];
-        orb.y += orb.speed * dt;
-        orb.phase += dt * 3.5;
+        orb.y += orb.speed * simDt;
+        orb.phase += simDt * 3.5;
 
         const orbX = LANE_CENTERS[orb.lane];
         const inCatchY = orb.y >= CATCH_Y_MIN && orb.y <= CATCH_Y_MAX;
@@ -663,7 +662,7 @@ export function AlkimiaReaksiGame({
 
     ctx.textAlign = 'center';
     ctx.font = 'bold 12px Inter, system-ui, sans-serif';
-    ctx.fillStyle = palette.crimson;
+    ctx.fillStyle = isDarkTheme ? palette.crimson : palette.gold;
     ctx.fillText(`ELAK: ${wave.wrongLabel}`, w * 0.52, 41);
 
     // Stability / pH Gauge on top right
@@ -849,6 +848,8 @@ export function AlkimiaReaksiGame({
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={lives}
       maxLives={diffConfig.lives}
@@ -906,7 +907,7 @@ export function AlkimiaReaksiGame({
               type="button"
               onClick={() => shiftLane(-1)}
               aria-label="Gerak ke kiri"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border font-bold cursor-pointer"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border font-bold cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
@@ -922,7 +923,7 @@ export function AlkimiaReaksiGame({
                   key={lane}
                   type="button"
                   onClick={() => moveBeakerToLane(lane)}
-                  className="h-9 rounded-xl border px-3 text-xs font-extrabold cursor-pointer transition-colors"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border px-3 text-xs font-extrabold cursor-pointer transition-colors"
                   style={{
                     backgroundColor: selected ? 'var(--accent-primary)' : 'var(--bg-surface)',
                     borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -937,7 +938,7 @@ export function AlkimiaReaksiGame({
               type="button"
               onClick={() => shiftLane(1)}
               aria-label="Gerak ke kanan"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border font-bold cursor-pointer"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border font-bold cursor-pointer"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',

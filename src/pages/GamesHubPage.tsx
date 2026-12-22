@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Clock,
   Coins,
   Cpu,
   Flame,
@@ -66,9 +67,9 @@ export function GamesHubPage() {
   const { gameId } = useParams<{ gameId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { prefs, progress, recordGameResult } = useApp();
+  const { prefs, progress, recordGameResult, setSelectedForm } = useApp();
 
-  const [formFilter, setFormFilter] = useState<'all' | FormLevel>('all');
+  const formFilter = prefs.selectedForm;
   const [selectedDifficulty, setSelectedDifficulty] = useState<GameDifficulty>(() =>
     parseDifficulty(searchParams.get('mode')),
   );
@@ -183,7 +184,7 @@ export function GamesHubPage() {
     const currentDiffCfg = DIFFICULTY_CONFIGS[activeDifficulty];
 
     return (
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-24">
         <Link
           to="/permainan"
           className="inline-flex items-center gap-1.5 text-xs font-extrabold hover:underline"
@@ -214,6 +215,17 @@ export function GamesHubPage() {
                 >
                   {selectedGame.genre}
                 </span>
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <Clock className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+                  <span>{selectedGame.timingLabel}</span>
+                </span>
                 {selectedGame.featured && (
                   <span
                     className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold"
@@ -223,7 +235,7 @@ export function GamesHubPage() {
                     }}
                   >
                     <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                    WAJIB &amp; POPULAR
+                    UTAMA &amp; POPULAR
                   </span>
                 )}
               </div>
@@ -361,7 +373,7 @@ export function GamesHubPage() {
                 <button
                   key={String(f)}
                   type="button"
-                  onClick={() => setFormFilter(f)}
+                  onClick={() => setSelectedForm(f)}
                   className="rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
@@ -491,7 +503,7 @@ export function GamesHubPage() {
 
   // Main Arcade Hub (/permainan)
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-24">
       {/* Header Banner */}
       <section
         className="rounded-3xl border p-5 sm:p-7"
@@ -528,11 +540,11 @@ export function GamesHubPage() {
             </div>
 
             <h1 className="text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
-              Belajar Sains Sambil Bermain (77 Level Terbuka)
+              Latihan Sambil Bermain (Pilihan)
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Pilih mana-mana daripada 7 permainan arked berinspirasikan KSSM Tingkatan 1, 2 dan 3.
-              Semua level boleh dimainkan terus dalam mod Mudah, Sederhana atau Sukar!
+              Permainan motor membantu membina minat &amp; imbas semula istilah Sains KSSM (77 level terbuka),
+              manakala penguasaan sebenar diukur di Bab &amp; UASA.
             </p>
           </div>
 
@@ -608,7 +620,7 @@ export function GamesHubPage() {
               <button
                 key={String(f)}
                 type="button"
-                onClick={() => setFormFilter(f)}
+                onClick={() => setSelectedForm(f)}
                 className="rounded-full border px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
@@ -659,6 +671,17 @@ export function GamesHubPage() {
                     >
                       {game.genre}
                     </span>
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--ink-secondary)',
+                      }}
+                    >
+                      <Clock className="h-3 w-3 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+                      <span>{game.timingLabel}</span>
+                    </span>
                     {isFeatured && (
                       <span
                         className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold"
@@ -668,7 +691,7 @@ export function GamesHubPage() {
                         }}
                       >
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        WAJIB &amp; POPULAR
+                        UTAMA &amp; POPULAR
                       </span>
                     )}
                   </div>

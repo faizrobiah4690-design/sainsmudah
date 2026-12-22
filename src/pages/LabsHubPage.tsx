@@ -9,14 +9,21 @@ import type { FormLevel, LabId } from '../types/science';
 const LAB_LIST = Object.values(LAB_METADATA);
 
 export function LabsHubPage() {
-  const { prefs, progress, markLabCompleted } = useApp();
+  const { prefs, progress, markLabCompleted, setSelectedForm } = useApp();
   const [searchParams] = useSearchParams();
   const initialLabParam = searchParams.get('lab') as LabId | null;
-  const [formFilter, setFormFilter] = useState<'all' | FormLevel>('all');
+  const hasValidLabParam = Boolean(initialLabParam && initialLabParam in LAB_METADATA);
+  const [formFilter, setFormFilter] = useState<'all' | FormLevel>(
+    hasValidLabParam && initialLabParam
+      ? LAB_METADATA[initialLabParam].form
+      : prefs.selectedForm,
+  );
   const [selectedLabId, setSelectedLabId] = useState<LabId>(
-    initialLabParam && initialLabParam in LAB_METADATA
+    hasValidLabParam && initialLabParam
       ? initialLabParam
-      : (LAB_LIST[0]?.id ?? 'density-lab'),
+      : (LAB_LIST.find((l) => prefs.selectedForm === 'all' || l.form === prefs.selectedForm)?.id ??
+        LAB_LIST[0]?.id ??
+        'density-lab'),
   );
   const [focusMode, setFocusMode] = useState(false);
   const labPanelRef = useRef<HTMLElement>(null);
@@ -24,8 +31,15 @@ export function LabsHubPage() {
   useEffect(() => {
     if (initialLabParam && initialLabParam in LAB_METADATA) {
       setSelectedLabId(initialLabParam);
+      setFormFilter(LAB_METADATA[initialLabParam].form);
     }
   }, [initialLabParam]);
+
+  useEffect(() => {
+    if (!hasValidLabParam) {
+      setFormFilter(prefs.selectedForm);
+    }
+  }, [hasValidLabParam, prefs.selectedForm]);
 
   const handleSelectLab = (labId: LabId) => {
     setSelectedLabId(labId);
@@ -71,7 +85,10 @@ export function LabsHubPage() {
               <button
                 key={String(lvl)}
                 type="button"
-                onClick={() => setFormFilter(lvl)}
+                onClick={() => {
+                  setFormFilter(lvl);
+                  setSelectedForm(lvl);
+                }}
                 className="rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',

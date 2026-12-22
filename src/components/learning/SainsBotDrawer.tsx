@@ -6,8 +6,10 @@ import {
   EyeOff,
   FlaskConical,
   Loader2,
+  Lock,
   Send,
   Settings,
+  ShieldAlert,
   Sparkles,
   Wifi,
   WifiOff,
@@ -20,6 +22,7 @@ import { allChapters } from '../../data';
 import {
   AI_PROVIDER_PRESETS,
   askSainsBotWithAi,
+  isSafeAiEndpoint,
   loadAiConfig,
   saveAiConfig,
   testAiConnection,
@@ -69,7 +72,7 @@ const PROVIDER_ORDER: AiProviderId[] = [
 ];
 
 export function SainsBotDrawer() {
-  const { isBotOpen, botInitialQuery, prefs, openBot, closeBot } = useApp();
+  const { isBotOpen, botInitialQuery, prefs, openBot, closeBot, parentPinEnabled, checkParentPin } = useApp();
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -77,8 +80,14 @@ export function SainsBotDrawer() {
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
   const [draftConfig, setDraftConfig] = useState<AiConfig>(() => loadAiConfig());
   const [showKey, setShowKey] = useState(false);
+  const [adultConsent, setAdultConsent] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinUnlocked, setPinUnlocked] = useState(false);
+  const [pinError, setPinError] = useState('');
   const [testStatus, setTestStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [isTesting, setIsTesting] = useState(false);
+
+  const isAiSettingsLocked = parentPinEnabled && !pinUnlocked;
 
   const [history, setHistory] = useState<ChatEntry[]>(() => [
     {
@@ -130,6 +139,10 @@ export function SainsBotDrawer() {
   };
 
   const handleSelectDraftProvider = (providerId: AiProviderId) => {
+    if (providerId !== 'offline' && isAiSettingsLocked) {
+      setPinError('Sila masukkan PIN Ibu Bapa 4 digit untuk menukar penyedia AI luar.');
+      return;
+    }
     const preset = AI_PROVIDER_PRESETS[providerId];
     setTestStatus(null);
     setDraftConfig((prev) => ({
@@ -140,7 +153,41 @@ export function SainsBotDrawer() {
     }));
   };
 
+  const handleUnlockPin = () => {
+    if (checkParentPin(pinInput.trim())) {
+      setPinUnlocked(true);
+      setPinInput('');
+      setPinError('');
+    } else {
+      setPinError('PIN Ibu Bapa tidak tepat. Sila cuba lagi.');
+    }
+  };
+
   const handleSaveAndTest = async () => {
+    if (draftConfig.provider !== 'offline') {
+      if (isAiSettingsLocked) {
+        setTestStatus({
+          ok: false,
+          text: 'Tetapan AI luar dikunci oleh PIN Ibu Bapa. Sila buka kunci dahulu.',
+        });
+        return;
+      }
+      if (!adultConsent) {
+        setTestStatus({
+          ok: false,
+          text: 'Sila tandakan pengesahan ibu bapa / penjaga atau guru (18+) terlebih dahulu.',
+        });
+        return;
+      }
+      if (!isSafeAiEndpoint(draftConfig.baseUrl, draftConfig.provider)) {
+        setTestStatus({
+          ok: false,
+          text: 'URL titik akhir tidak selamat. Hanya URL HTTPS awam (tanpa alamat tempatan/peribadi) atau proksi /api/... dibenarkan.',
+        });
+        return;
+      }
+    }
+
     saveAiConfig(draftConfig);
     setAiConfig(draftConfig);
     setIsTesting(true);
@@ -178,7 +225,7 @@ export function SainsBotDrawer() {
         type="button"
         onClick={() => openBot()}
         aria-label="Buka Pembantu SainsBot"
-        className="fixed right-3 bottom-20 z-30 flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-xs font-extrabold transition-transform hover:-translate-y-0.5 lg:right-6 lg:bottom-6 lg:pr-4"
+        className="no-print fixed right-3 bottom-[4.75rem] z-30 flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-xs font-extrabold transition-transform hover:-translate-y-0.5 lg:right-6 lg:bottom-6 lg:pr-4"
         style={{
           backgroundColor: 'var(--accent-bot-deep)',
           borderColor: 'var(--border-strong)',
@@ -247,19 +294,28 @@ export function SainsBotDrawer() {
                   onClick={() => {
                     setDraftConfig(aiConfig);
                     setTestStatus(null);
+                    setPinInput('');
+                    setPinError('');
+                    setPinUnlocked(false);
                     setShowSettings((s) => !s);
                   }}
                   aria-expanded={showSettings}
-                  aria-label="Tetapan AI Percuma"
-                  title="Sambung AI Percuma (Zhipu GLM / OpenRouter)"
+                  aria-label="Tetapan AI (Ibu Bapa/Guru)"
+                  title="Tetapan AI (Ibu Bapa/Guru)"
                   className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1.5 text-[11px] font-bold transition-colors hover:bg-white/25"
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Tetapan AI</span>
+                  <span className="hidden sm:inline">Tetapan AI (Ibu Bapa/Guru)</span>
+                  <span className="sm:hidden">Tetapan AI</span>
                 </button>
                 <button
                   type="button"
-                  onClick={closeBot}
+                  onClick={() => {
+                    setPinUnlocked(false);
+                    setPinInput('');
+                    setPinError('');
+                    closeBot();
+                  }}
                   aria-label="Tutup SainsBot"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25"
                 >
@@ -276,7 +332,7 @@ export function SainsBotDrawer() {
                 <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                      Sambung AI Percuma (Pilihan)
+                      Tetapan AI (Ibu Bapa/Guru)
                     </h3>
                     <button
                       type="button"
@@ -288,21 +344,38 @@ export function SainsBotDrawer() {
                     </button>
                   </div>
 
-                  <p className="leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                    SainsBot sentiasa berjalan percuma secara luar talian. Jika mahu jawapan perbualan AI bebas, pilih penyedia percuma di bawah (Zhipu Z.ai GLM Flash kekal $0.00).
-                  </p>
+                  <div
+                    className="rounded-xl border p-3 text-[11px] leading-relaxed"
+                    style={{
+                      backgroundColor: 'var(--accent-gold-soft)',
+                      borderColor: 'var(--accent-gold)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <div className="flex items-center gap-1.5 font-extrabold" style={{ color: 'var(--accent-gold)' }}>
+                      <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Amaran Ibu Bapa / Penjaga (18+)</span>
+                    </div>
+                    <p className="mt-1">
+                      Mod luar talian adalah 100% percuma tanpa akaun dan tiada data keluar dari
+                      peranti ini. Mod AI luar akan menghantar teks soalan ke pelayan pihak ketiga
+                      dan memerlukan kunci API milik pengguna berumur 18+.
+                    </p>
+                  </div>
 
                   <div className="flex flex-wrap gap-1.5">
                     {PROVIDER_ORDER.map((pid) => {
                       const preset = AI_PROVIDER_PRESETS[pid];
                       const selected = draftConfig.provider === pid;
+                      const lockedOption = pid !== 'offline' && isAiSettingsLocked;
                       return (
                         <button
                           key={pid}
                           type="button"
                           aria-pressed={selected}
+                          disabled={lockedOption}
                           onClick={() => handleSelectDraftProvider(pid)}
-                          className="rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors"
+                          className="rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-50"
                           style={{
                             backgroundColor: selected ? 'var(--accent-primary)' : 'var(--bg-surface)',
                             borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -314,6 +387,61 @@ export function SainsBotDrawer() {
                       );
                     })}
                   </div>
+
+                  {isAiSettingsLocked && (
+                    <div
+                      className="space-y-2 rounded-xl border p-3 text-[11px]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--accent-primary)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5 font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Tetapan AI luar dikunci oleh PIN Ibu Bapa</span>
+                      </div>
+                      <p style={{ color: 'var(--ink-secondary)' }}>
+                        Masukkan PIN 4 digit untuk ubah, simpan atau uji penyedia AI luar. Anda masih boleh bertukar ke Mod Luar Talian secara bebas.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={4}
+                          value={pinInput}
+                          onChange={(e) => {
+                            setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                            setPinError('');
+                          }}
+                          placeholder="PIN 4 digit"
+                          aria-label="PIN Ibu Bapa 4 digit"
+                          className="w-28 rounded-lg border px-2.5 py-1.5 text-xs font-bold tracking-widest"
+                          style={{
+                            backgroundColor: 'var(--bg-canvas)',
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--ink-primary)',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleUnlockPin}
+                          className="rounded-full px-3 py-1.5 text-[11px] font-extrabold"
+                          style={{
+                            backgroundColor: 'var(--accent-primary)',
+                            color: 'var(--ink-on-accent)',
+                          }}
+                        >
+                          Buka Kunci
+                        </button>
+                      </div>
+                      {pinError && (
+                        <p className="font-bold" style={{ color: 'var(--danger)' }}>
+                          {pinError}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div
                     className="rounded-xl border p-2.5"
@@ -343,6 +471,26 @@ export function SainsBotDrawer() {
 
                   {draftConfig.provider !== 'offline' && (
                     <div className="space-y-2.5">
+                      <label
+                        className="flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 text-[11px] font-bold leading-snug"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: adultConsent ? 'var(--accent-primary)' : 'var(--accent-gold)',
+                          color: 'var(--ink-primary)',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={isAiSettingsLocked}
+                          checked={adultConsent}
+                          onChange={(e) => setAdultConsent(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                        />
+                        <span>
+                          Saya ibu bapa / penjaga atau guru (18+) dan faham soalan akan dihantar ke penyedia AI luar.
+                        </span>
+                      </label>
+
                       {draftPreset.requiresKey && (
                         <div>
                           <label
@@ -356,12 +504,13 @@ export function SainsBotDrawer() {
                             <input
                               id="sainsbot-api-key"
                               type={showKey ? 'text' : 'password'}
+                              disabled={isAiSettingsLocked || !adultConsent}
                               value={draftConfig.apiKey}
                               onChange={(e) =>
                                 setDraftConfig((prev) => ({ ...prev, apiKey: e.target.value }))
                               }
                               placeholder="Tampal API key di sini..."
-                              className="min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs"
+                              className="min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-xs disabled:opacity-50"
                               style={{
                                 backgroundColor: 'var(--bg-surface)',
                                 borderColor: 'var(--border-strong)',
@@ -370,9 +519,10 @@ export function SainsBotDrawer() {
                             />
                             <button
                               type="button"
+                              disabled={isAiSettingsLocked || !adultConsent}
                               onClick={() => setShowKey((v) => !v)}
                               aria-label={showKey ? 'Sembunyikan kunci' : 'Tunjukkan kunci'}
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border disabled:opacity-50"
                               style={{
                                 backgroundColor: 'var(--bg-surface)',
                                 borderColor: 'var(--border-subtle)',
@@ -401,11 +551,12 @@ export function SainsBotDrawer() {
                           <input
                             id="sainsbot-model"
                             type="text"
+                            disabled={isAiSettingsLocked || !adultConsent}
                             value={draftConfig.model}
                             onChange={(e) =>
                               setDraftConfig((prev) => ({ ...prev, model: e.target.value }))
                             }
-                            className="mt-1 w-full rounded-xl border px-3 py-1.5 text-xs"
+                            className="mt-1 w-full rounded-xl border px-3 py-1.5 text-xs disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--bg-surface)',
                               borderColor: 'var(--border-subtle)',
@@ -425,11 +576,12 @@ export function SainsBotDrawer() {
                           <input
                             id="sainsbot-endpoint"
                             type="text"
+                            disabled={isAiSettingsLocked || !adultConsent}
                             value={draftConfig.baseUrl}
                             onChange={(e) =>
                               setDraftConfig((prev) => ({ ...prev, baseUrl: e.target.value }))
                             }
-                            className="mt-1 w-full rounded-xl border px-3 py-1.5 text-xs"
+                            className="mt-1 w-full rounded-xl border px-3 py-1.5 text-xs disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--bg-surface)',
                               borderColor: 'var(--border-subtle)',
@@ -440,7 +592,7 @@ export function SainsBotDrawer() {
                       </div>
 
                       <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        Privasi terjamin: Kunci hanya berada dalam storan pelayar anda dan tidak dimasukkan ke dalam fail sandaran JSON.
+                        Nota Privasi &amp; Ketepatan: Kunci API disimpan pada pelayar ini sahaja, tetapi teks soalan dihantar ke pelayan penyedia AI pilihan anda. Jawapan AI boleh mengandungi kesilapan dan perlu disemak dengan nota KSSM atau guru.
                       </p>
                     </div>
                   )}
@@ -468,9 +620,9 @@ export function SainsBotDrawer() {
                 >
                   <button
                     type="button"
-                    disabled={isTesting}
+                    disabled={isTesting || (draftConfig.provider !== 'offline' && (isAiSettingsLocked || !adultConsent))}
                     onClick={() => void handleSaveAndTest()}
-                    className="pill-cta px-4 py-2 text-xs disabled:opacity-60"
+                    className="pill-cta px-4 py-2 text-xs disabled:opacity-50"
                   >
                     {isTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                     <span>Simpan &amp; Uji Sambungan</span>
@@ -557,6 +709,19 @@ export function SainsBotDrawer() {
                       {entry.response.summary}
                     </p>
 
+                    {entry.mode === 'ai' && (
+                      <p
+                        className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--ink-muted)',
+                        }}
+                      >
+                        Jawapan AI boleh silap - semak dengan nota bab atau guru.
+                      </p>
+                    )}
+
                     {entry.response.formula && (
                       <div
                         className="tabular-nums rounded-xl border px-3 py-2 font-bold"
@@ -601,7 +766,12 @@ export function SainsBotDrawer() {
                         {entry.response.relatedChapterId && (
                           <Link
                             to={`/bab/${entry.response.relatedChapterId}`}
-                            onClick={closeBot}
+                            onClick={() => {
+                    setPinUnlocked(false);
+                    setPinInput('');
+                    setPinError('');
+                    closeBot();
+                  }}
                             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
                             style={{
                               backgroundColor: 'var(--accent-primary)',
@@ -616,7 +786,12 @@ export function SainsBotDrawer() {
                         {entry.response.relatedLabId && (
                           <Link
                             to={`/makmal?lab=${entry.response.relatedLabId}`}
-                            onClick={closeBot}
+                            onClick={() => {
+                    setPinUnlocked(false);
+                    setPinInput('');
+                    setPinError('');
+                    closeBot();
+                  }}
                             className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold"
                             style={{
                               backgroundColor: 'var(--bg-surface)',

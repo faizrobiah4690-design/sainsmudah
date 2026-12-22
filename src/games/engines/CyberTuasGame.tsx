@@ -194,6 +194,9 @@ export function CyberTuasGame({
   const questions = useMemo(() => getLevelQuestions(level), [level]);
 
   const [paused, setPaused] = useState(false);
+  const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(diffConfig.lives);
   const [combo, setCombo] = useState(0);
@@ -340,10 +343,6 @@ export function CyberTuasGame({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'p' || e.key === 'P') {
-        if (!activeGate && !result) setPaused((p) => !p);
-        return;
-      }
       if (paused || activeGate || result) return;
       if (e.code === 'Space' || e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -413,15 +412,17 @@ export function CyberTuasGame({
 
       if (s.phase !== 'playing') return;
 
+      const simDt = dt * (relaxModeRef.current ? 0.75 : 1);
+
       const palette = readGamePalette();
       const boostFactor = s.hyperBoostTimer > 0 ? 1.28 : 1;
-      const dx = s.speed * boostFactor * dt;
+      const dx = s.speed * boostFactor * simDt;
       s.distance += dx;
-      s.score += dt * 18 * diffConfig.scoreMultiplier;
+      s.score += simDt * 18 * diffConfig.scoreMultiplier;
 
       // Runner vertical physics
-      s.runnerVy += s.gravityDir * 2100 * dt;
-      s.runnerY += s.runnerVy * dt;
+      s.runnerVy += s.gravityDir * 2100 * simDt;
+      s.runnerY += s.runnerVy * simDt;
       if (s.runnerY <= CEIL_Y) {
         s.runnerY = CEIL_Y;
         s.runnerVy = 0;
@@ -730,6 +731,11 @@ export function CyberTuasGame({
         ctx.save();
         ctx.translate(sx + ob.w * 0.5, ob.y + ob.h * 0.5);
         ctx.rotate(-Math.PI * 0.5);
+        ctx.fillStyle = palette.space;
+        ctx.globalAlpha = 0.78;
+        drawRoundRect(ctx, -58, -10, 116, 20, 6);
+        ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.textAlign = 'center';
         ctx.font = '800 11px Plus Jakarta Sans, Inter, sans-serif';
         ctx.fillStyle = hudLight;
@@ -867,6 +873,8 @@ export function CyberTuasGame({
       level={level}
       difficulty={difficulty}
       dlpMode={dlpMode}
+      relaxMode={relaxMode}
+      onToggleRelaxMode={() => setRelaxMode((prev) => !prev)}
       score={score}
       lives={lives}
       maxLives={diffConfig.lives}
@@ -898,7 +906,7 @@ export function CyberTuasGame({
             <button
               type="button"
               onClick={flipGravity}
-              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer transition-colors"
               style={{
                 backgroundColor: 'var(--accent-primary)',
                 color: 'var(--ink-on-accent)',
@@ -911,7 +919,7 @@ export function CyberTuasGame({
             <button
               type="button"
               onClick={toggleShield}
-              className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-extrabold cursor-pointer transition-colors"
               style={{
                 backgroundColor:
                   shieldMode === 'light' ? 'var(--theme-f2-soft)' : 'var(--theme-f3-soft)',

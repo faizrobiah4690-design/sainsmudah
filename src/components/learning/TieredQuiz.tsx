@@ -1,7 +1,8 @@
-import { CheckCircle2, HelpCircle, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, HelpCircle, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { scoreStructuredAnswer } from '../../lib/mastery';
 import type { QuizQuestion, QuizTier } from '../../types/science';
+import { ReadAloudButton } from './ReadAloudButton';
 
 interface TieredQuizProps {
   questions: QuizQuestion[];
@@ -132,6 +133,8 @@ function QuestionCard({
 }: QuestionCardProps) {
   const [showHint, setShowHint] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [mcqWrongPicks, setMcqWrongPicks] = useState<number[]>([]);
+  const [revealed, setRevealed] = useState(false);
   const [structuredText, setStructuredText] = useState('');
   const [activeLeft, setActiveLeft] = useState<string | null>(null);
   const [pairMap, setPairMap] = useState<Record<string, string>>({});
@@ -160,11 +163,37 @@ function QuestionCard({
 
   const handleMcqSubmit = (optIdx: number) => {
     if (submitted) return;
+    if (mcqWrongPicks.includes(optIdx)) return;
+
     setSelectedOption(optIdx);
     const correct = optIdx === question.correctIndex;
-    setIsCorrect(correct);
+
+    if (correct) {
+      setIsCorrect(true);
+      setRevealed(true);
+      setSubmitted(true);
+      onRecordAnswer(question.id, true);
+      return;
+    }
+
+    const nextWrong = [...mcqWrongPicks, optIdx];
+    setMcqWrongPicks(nextWrong);
+    setShowHint(true);
+
+    if (nextWrong.length >= 2) {
+      setIsCorrect(false);
+      setRevealed(true);
+      setSubmitted(true);
+      onRecordAnswer(question.id, false);
+    }
+  };
+
+  const handleRevealMcqAnswer = () => {
+    if (submitted) return;
+    setIsCorrect(false);
+    setRevealed(true);
     setSubmitted(true);
-    onRecordAnswer(question.id, correct);
+    onRecordAnswer(question.id, false);
   };
 
   const handleMatchRightClick = (rightText: string) => {
@@ -196,6 +225,8 @@ function QuestionCard({
 
   const handleReset = () => {
     setSelectedOption(null);
+    setMcqWrongPicks([]);
+    setRevealed(false);
     setStructuredText('');
     setActiveLeft(null);
     setPairMap({});
@@ -268,9 +299,12 @@ function QuestionCard({
         </div>
       </div>
 
-      <p className="mt-3 text-base font-semibold leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-        {question.prompt}
-      </p>
+      <div className="mt-3 flex items-start justify-between gap-3">
+        <p className="text-base font-semibold leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
+          {question.prompt}
+        </p>
+        <ReadAloudButton text={question.prompt} compact />
+      </div>
       {dlpMode && question.promptEn && (
         <p className="mt-1 text-sm italic" style={{ color: 'var(--ink-muted)' }}>
           {question.promptEn}
@@ -292,47 +326,79 @@ function QuestionCard({
       )}
 
       {isMcq && question.options && (
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {question.options.map((opt, optIdx) => {
-            const isPicked = selectedOption === optIdx;
-            const isAnswer = optIdx === question.correctIndex;
-            let bg = 'var(--bg-canvas)';
-            let border = 'var(--border-subtle)';
-            let ink = 'var(--ink-primary)';
+        <div className="mt-4 space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {question.options.map((opt, optIdx) => {
+              const isPicked = selectedOption === optIdx;
+              const isWrongPicked = mcqWrongPicks.includes(optIdx);
+              const isAnswer = optIdx === question.correctIndex;
+              let bg = 'var(--bg-canvas)';
+              let border = 'var(--border-subtle)';
+              let ink = 'var(--ink-primary)';
 
-            if (submitted) {
-              if (isAnswer) {
-                bg = 'var(--success-soft)';
-                border = 'var(--success)';
-              } else if (isPicked && !isAnswer) {
+              if (revealed || submitted) {
+                if (isAnswer) {
+                  bg = 'var(--success-soft)';
+                  border = 'var(--success)';
+                } else if (isWrongPicked || (isPicked && !isAnswer)) {
+                  bg = 'var(--danger-soft)';
+                  border = 'var(--danger)';
+                }
+              } else if (isWrongPicked) {
                 bg = 'var(--danger-soft)';
                 border = 'var(--danger)';
               }
-            }
 
-            return (
-              <button
-                key={optIdx}
-                type="button"
-                disabled={submitted}
-                onClick={() => handleMcqSubmit(optIdx)}
-                className="flex items-start gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:cursor-default"
-                style={{ backgroundColor: bg, borderColor: border, color: ink }}
-              >
-                <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--ink-primary)',
-                  }}
+              return (
+                <button
+                  key={optIdx}
+                  type="button"
+                  disabled={submitted || isWrongPicked}
+                  onClick={() => handleMcqSubmit(optIdx)}
+                  className="flex min-h-[46px] items-start gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:cursor-default"
+                  style={{ backgroundColor: bg, borderColor: border, color: ink }}
                 >
-                  {String.fromCharCode(65 + optIdx)}
-                </span>
-                <span className="min-w-0 flex-1">{opt}</span>
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    {String.fromCharCode(65 + optIdx)}
+                  </span>
+                  <span className="min-w-0 flex-1">{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {!submitted && mcqWrongPicks.length === 1 && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-gold-soft)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              <span>Belum tepat. Baca petunjuk dan cuba pilih semula!</span>
+              <button
+                type="button"
+                onClick={handleRevealMcqAnswer}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Tunjuk Jawapan</span>
               </button>
-            );
-          })}
+            </div>
+          )}
         </div>
       )}
 
@@ -486,6 +552,17 @@ function QuestionCard({
 
           {structuredEval && (
             <div className="mt-3 space-y-2 rounded-lg p-3" style={{ backgroundColor: 'var(--bg-surface)' }}>
+              <div
+                className="rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--accent-gold-soft)',
+                  borderColor: 'var(--accent-gold)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                Semakan Kata Kunci Automatik (Anggaran Latihan). Bandingkan dengan contoh jawapan
+                penuh atau rujuk guru untuk markah rasmi UASA.
+              </div>
               <div className="tabular-nums text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
                 Padanan Kata Kunci: {Math.round(structuredEval.scoreRatio * 100)}% (
                 {structuredEval.matched.length} / {structuredEval.matched.length + structuredEval.missed.length})

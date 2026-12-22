@@ -1,10 +1,16 @@
 import { Atom, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../../data';
+import { ALL_YOUTUBE_VIDEOS } from '../../data/youtubeVideos';
+import { LAB_METADATA } from '../labs/LabRegistry';
 
 export function Footer() {
+  const labCount = Object.keys(LAB_METADATA).length;
+  const totalQuestions = allChapters.reduce((sum, ch) => sum + ch.questions.length, 0);
+
   return (
     <footer
-      className="border-t pb-28 lg:pb-10"
+      className="no-print border-t pb-28 lg:pb-10"
       style={{
         backgroundColor: 'var(--footer-bg)',
         borderColor: 'var(--footer-border)',
@@ -27,7 +33,7 @@ export function Footer() {
               <span className="text-lg">SainsMudah</span>
             </Link>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--footer-muted)' }}>
-              Platform pembelajaran interaktif percuma untuk membantu pelajar Tingkatan 1, 2 dan 3 menguasai Sains KSSM hingga Skor A UASA.
+              Platform pembelajaran interaktif percuma dengan {allChapters.length} bab, {totalQuestions} soalan latihan dan {labCount} makmal maya untuk Sains KSSM Tingkatan 1, 2 dan 3.
             </p>
             <div
               className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs"
@@ -49,22 +55,27 @@ export function Footer() {
             <ul className="space-y-2 text-xs font-medium">
               <li>
                 <Link to="/kurikulum?form=1" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Sains Tingkatan 1 (9 Bab)
+                  Sains Tingkatan 1 ({form1Chapters.length} Bab)
                 </Link>
               </li>
               <li>
                 <Link to="/kurikulum?form=2" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Sains Tingkatan 2 (13 Bab)
+                  Sains Tingkatan 2 ({form2Chapters.length} Bab)
                 </Link>
               </li>
               <li>
                 <Link to="/kurikulum?form=3" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Sains Tingkatan 3 (10 Bab)
+                  Sains Tingkatan 3 ({form3Chapters.length} Bab)
                 </Link>
               </li>
               <li>
                 <Link to="/kurikulum" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Semua 32 Bab Bergambar
+                  Semua {allChapters.length} Bab Bergambar
+                </Link>
+              </li>
+              <li>
+                <Link to="/video" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                  Perpustakaan Video YouTube ({ALL_YOUTUBE_VIDEOS.length} Video)
                 </Link>
               </li>
             </ul>
@@ -77,17 +88,17 @@ export function Footer() {
             <ul className="space-y-2 text-xs font-medium">
               <li>
                 <Link to="/permainan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Arked 7 Permainan Sains (77 Level)
+                  Arked Permainan Sains (Super Sains Bros)
                 </Link>
               </li>
               <li>
                 <Link to="/makmal" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  16 Makmal Maya Interaktif
+                  {labCount} Makmal Maya Interaktif
                 </Link>
               </li>
               <li>
                 <Link to="/cabaran" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Kuiz Kilat &amp; Lawan SainsBot
+                  Cabaran Pilihan &amp; Lawan SainsBot
                 </Link>
               </li>
               <li>
@@ -110,9 +121,24 @@ export function Footer() {
 
           <div className="space-y-2.5 text-sm">
             <h3 className="text-xs font-extrabold tracking-wider uppercase" style={{ color: 'var(--footer-muted)' }}>
-              Persediaan Skor A
+              Bantuan &amp; Ibu Bapa
             </h3>
             <ul className="space-y-2 text-xs font-medium">
+              <li>
+                <Link to="/info#panduan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                  Panduan Ibu Bapa
+                </Link>
+              </li>
+              <li>
+                <Link to="/info#privasi" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                  Tentang &amp; Privasi
+                </Link>
+              </li>
+              <li>
+                <Link to="/info#faq" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                  FAQ &amp; Lapor Ralat
+                </Link>
+              </li>
               <li>
                 <Link to="/uasa" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
                   Simulator Peperiksaan UASA
@@ -120,17 +146,12 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/diagnostik" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Ujian Diagnostik 2 Minit
+                  Ujian Diagnostik Kendiri
                 </Link>
               </li>
               <li>
                 <Link to="/kemajuan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Kad Laporan &amp; Lencana
-                </Link>
-              </li>
-              <li>
-                <Link to="/kemajuan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Sandaran Data JSON
+                  Kad Laporan &amp; Sandaran JSON
                 </Link>
               </li>
             </ul>
@@ -144,8 +165,8 @@ export function Footer() {
             color: 'var(--footer-muted)',
           }}
         >
-          <span>Data pembelajaran disimpan terus dalam peranti anda secara selamat.</span>
-          <span>Media B-roll awam: NASA &amp; Wikimedia Commons (CC0 / CC BY / CC BY-SA).</span>
+          <span>Data pembelajaran disimpan dalam storan tempatan peranti ini sahaja.</span>
+          <span>Media awam: NASA &amp; Wikimedia Commons (CC0 / CC BY / CC BY-SA).</span>
         </div>
       </div>
     </footer>

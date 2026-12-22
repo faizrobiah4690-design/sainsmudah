@@ -9,18 +9,23 @@ import {
   FlaskConical,
   Gamepad2,
   Lightbulb,
+  PlayCircle,
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChapterMediaGallery } from '../components/learning/ChapterMediaGallery';
+import { ChapterVideoPlaylist } from '../components/learning/ChapterVideoPlaylist';
 import { ConceptVisualizer } from '../components/learning/ConceptVisualizer';
 import { DeepNotesPanel } from '../components/learning/DeepNotesPanel';
 import { InteractiveSlotsStudio } from '../components/learning/InteractiveSlotsStudio';
+import { ReadAloudButton } from '../components/learning/ReadAloudButton';
 import { TieredQuiz } from '../components/learning/TieredQuiz';
+import { YouTubeVideoPlayer } from '../components/learning/YouTubeVideoPlayer';
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
 import { getDeepNotesByChapterId } from '../data/deepNotes';
+import { getLessonVideo } from '../data/youtubeVideos';
 import { getRecommendedGamesForChapter } from '../games/data/gamesCatalog';
 import { computeChapterMastery } from '../lib/mastery';
 
@@ -38,6 +43,7 @@ export function ChapterPage() {
 
   const [activeTab, setActiveTab] = useState<ChapterTab>('lihat');
   const [openLessonId, setOpenLessonId] = useState<string>('');
+  const [activeVideoKey, setActiveVideoKey] = useState<string | null>(null);
 
   const chapter = id ? getChapterById(id) : undefined;
   const deepNotes = chapter ? getDeepNotesByChapterId(chapter.id) : undefined;
@@ -49,7 +55,14 @@ export function ChapterPage() {
   useEffect(() => {
     setActiveTab('lihat');
     setOpenLessonId(chapter?.lessons[0]?.id ?? '');
+    setActiveVideoKey(null);
   }, [chapter?.id, chapter?.lessons]);
+
+  useEffect(() => {
+    if (activeTab !== 'lihat') {
+      setActiveVideoKey(null);
+    }
+  }, [activeTab]);
 
   const { prevChapter, nextChapter } = useMemo(() => {
     if (!chapter) return { prevChapter: undefined, nextChapter: undefined };
@@ -182,8 +195,11 @@ export function ChapterPage() {
               borderColor: 'var(--accent-primary)',
             }}
           >
-            <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
-              Idea Utama Bab
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                Idea Utama Bab
+              </div>
+              <ReadAloudButton text={`${chapter.title}. ${chapter.bigIdea}`} compact />
             </div>
             <p className="mt-1 leading-relaxed font-medium" style={{ color: 'var(--ink-primary)' }}>
               {chapter.bigIdea}
@@ -272,6 +288,16 @@ export function ChapterPage() {
             dlpMode={prefs.dlpMode}
           />
 
+          <ChapterVideoPlaylist
+            chapterId={chapter.id}
+            chapterTitle={chapter.title}
+            lessons={chapter.lessons}
+            form={chapter.form}
+            activeVideoKey={activeVideoKey}
+            onSelectPlay={setActiveVideoKey}
+            onStopPlay={() => setActiveVideoKey(null)}
+          />
+
           <ConceptVisualizer diagram={chapter.visualDiagram} dlpMode={prefs.dlpMode} />
 
           {deepNotes && (
@@ -295,6 +321,7 @@ export function ChapterPage() {
             {chapter.lessons.map((lesson, idx) => {
               const isOpen = openLessonId === lesson.id;
               const isRead = lessonsReadSet.has(lesson.id);
+              const lessonVideo = getLessonVideo(chapter.id, lesson.id);
 
               return (
                 <article
@@ -351,6 +378,13 @@ export function ChapterPage() {
                       className="space-y-4 border-t p-4 sm:p-5"
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <ReadAloudButton
+                          text={`${lesson.title}. Analogi mudah: ${lesson.analogy}. ${lesson.points.join('. ')}`}
+                          label="Baca Langkah"
+                        />
+                      </div>
+
                       <div
                         className="rounded-xl p-3.5 text-sm"
                         style={{
@@ -409,25 +443,49 @@ export function ChapterPage() {
                         {lesson.examTip}
                       </div>
 
+                      {lessonVideo && (
+                        <div className="space-y-2 pt-1">
+                          <div
+                            className="flex items-center gap-1.5 text-xs font-extrabold uppercase"
+                            style={{ color: 'var(--accent-primary)' }}
+                          >
+                            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Video Subtopik Ini</span>
+                          </div>
+                          <YouTubeVideoPlayer
+                            video={lessonVideo}
+                            compact
+                            isPlaying={activeVideoKey === `inline-${lesson.id}`}
+                            onPlay={() => setActiveVideoKey(`inline-${lesson.id}`)}
+                            onStop={() => setActiveVideoKey(null)}
+                          />
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            markLessonRead(chapter.id, lesson.id);
-                            const nextLesson = chapter.lessons[idx + 1];
-                            if (nextLesson) {
-                              setOpenLessonId(nextLesson.id);
-                            }
-                          }}
-                          className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors sm:text-sm"
-                          style={{
-                            backgroundColor: isRead ? 'var(--success-soft)' : 'var(--accent-primary)',
-                            color: isRead ? 'var(--success)' : 'var(--ink-on-accent)',
-                          }}
-                        >
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>{isRead ? 'Sudah Difahami' : 'Faham Langkah Ini (+10 XP)'}</span>
-                        </button>
+                        <div className="space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markLessonRead(chapter.id, lesson.id);
+                              const nextLesson = chapter.lessons[idx + 1];
+                              if (nextLesson) {
+                                setOpenLessonId(nextLesson.id);
+                              }
+                            }}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-colors sm:text-sm"
+                            style={{
+                              backgroundColor: isRead ? 'var(--success-soft)' : 'var(--accent-primary)',
+                              color: isRead ? 'var(--success)' : 'var(--ink-on-accent)',
+                            }}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            <span>{isRead ? 'Ditanda Dibaca' : 'Tanda Dibaca (Semakan Kendiri)'}</span>
+                          </button>
+                          <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                            Penguasaan sebenar disahkan melalui Kuiz &amp; Makmal.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )}

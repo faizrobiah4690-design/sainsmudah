@@ -150,6 +150,71 @@ export interface AiAskResult {
   fallbackNotice?: string;
 }
 
+function isBlockedHostname(rawHostname: string): boolean {
+  const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    host.endsWith('.local') ||
+    host.endsWith('.localhost')
+  ) {
+    return true;
+  }
+
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map(Number);
+    if (octets.some((n) => n < 0 || n > 255)) return true;
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+
+  if (host.includes(':')) {
+    if (
+      host === '::' ||
+      host.startsWith('fe80:') ||
+      host.startsWith('fc') ||
+      host.startsWith('fd')
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function isSafeAiEndpoint(rawUrl: string, provider: AiProviderId): boolean {
+  if (provider === 'offline') return true;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+
+  if (provider === 'proxy') {
+    if (trimmed === '/api/sainsbot') return true;
+    return (
+      trimmed.startsWith('/api/') &&
+      !trimmed.startsWith('//') &&
+      !trimmed.includes('\\') &&
+      !/[\r\n\t]/.test(trimmed)
+    );
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (isBlockedHostname(parsed.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function buildSystemPrompt(localContext: BotResponse, dlpMode: boolean): string {
   const langNote = dlpMode
     ? 'Jawab dalam Bahasa Melayu mudah dan sertakan istilah DLP Bahasa Inggeris dalam kurungan.'
@@ -266,6 +331,14 @@ export async function askSainsBotWithAi(
       fallbackNotice: 'URL titik akhir AI kosong. Menggunakan mod luar talian.',
     };
   }
+  if (!isSafeAiEndpoint(endpoint, aiConfig.provider)) {
+    return {
+      response: localResponse,
+      mode: 'offline',
+      fallbackNotice:
+        'URL titik akhir AI tidak selamat (hanya HTTPS awam atau proksi /api/... dibenarkan). SainsBot bertukar ke mod luar talian.',
+    };
+  }
 
   const controller = new AbortController();
   const timeoutId = globalThis.setTimeout(() => controller.abort(), 18000);
@@ -363,6 +436,13 @@ export async function testAiConnection(
   const { endpoint, headers, body } = resolveRequestDetails(aiConfig);
   if (!endpoint) {
     return { ok: false, message: 'URL titik akhir tidak sah.' };
+  }
+  if (!isSafeAiEndpoint(endpoint, aiConfig.provider)) {
+    return {
+      ok: false,
+      message:
+        'URL titik akhir ditolak atas sebab keselamatan. Gunakan URL HTTPS awam tanpa maklumat log masuk atau proksi /api/sainsbot.',
+    };
   }
 
   const controller = new AbortController();

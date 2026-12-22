@@ -115,9 +115,9 @@ export function askSainsBot(query: string, chapters: Chapter[]): BotResponse {
     clean.includes('format')
   ) {
     return {
-      headline: 'Strategi Skor A Rasmi UASA Sains (82% hingga 100%)',
+      headline: 'Strategi Skor A Latihan UASA Sains (82% hingga 100%)',
       summary:
-        'Kertas UASA Sains Menengah Rendah berjumlah 100 markah (2 jam): Bahagian A (20 soalan objektif, 20m), Bahagian B (5 soalan KPS/pelbagai, 20m), dan Bahagian C (6 soalan struktur/KBAT, 60m). Gred A rasmi KPM bermula dari 82 markah ke atas.',
+        'Kertas UASA Sains Menengah Rendah berjumlah 100 markah (2 jam): Bahagian A (20 soalan objektif, 20m), Bahagian B (5 soalan KPS/pelbagai, 20m), dan Bahagian C (6 soalan struktur/KBAT, 60m). Gred anggaran latihan menggunakan sasaran Gred A (82% ke atas).',
       analogy:
         'Anggap Bahagian A dan B (40 markah) sebagai tapak kukuh yang wajib dikutip penuh, kemudian buru kata kunci pemeriksa dalam Bahagian C untuk melepasi garis 82%.',
       examTip:

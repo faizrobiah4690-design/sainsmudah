@@ -52,10 +52,15 @@ function shufflePool(items: PoolQuestion[]): PoolQuestion[] {
 }
 
 export function ChallengePage() {
-  const { progress, prefs, recordChallengeResult } = useApp();
-  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>('all');
+  const { progress, prefs, recordChallengeResult, setSelectedForm } = useApp();
+  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(prefs.selectedForm);
+  const [calmMode, setCalmMode] = useState(false);
   const [mode, setMode] = useState<ChallengeMode>('speed');
   const [botTier, setBotTier] = useState<BotDifficulty>(BOT_TIERS[0]);
+
+  useEffect(() => {
+    setFormFilter(prefs.selectedForm);
+  }, [prefs.selectedForm]);
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'summary'>('setup');
   const [deck, setDeck] = useState<PoolQuestion[]>([]);
@@ -103,7 +108,7 @@ export function ChallengePage() {
   };
 
   useEffect(() => {
-    if (phase !== 'playing' || mode !== 'speed') return;
+    if (phase !== 'playing' || mode !== 'speed' || calmMode) return;
     if (timeLeft <= 0) {
       finishGame(playerScore, botScore, 'speed');
       return;
@@ -113,7 +118,7 @@ export function ChallengePage() {
     }, 1000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, mode, timeLeft]);
+  }, [phase, mode, timeLeft, calmMode]);
 
   const startChallenge = (chosenMode: ChallengeMode) => {
     const shuffled = shufflePool(mcqPool);
@@ -153,7 +158,7 @@ export function ChallengePage() {
     } else {
       setCombo(0);
       setMissedItems((prev) => [...prev, currentItem]);
-      if (mode === 'speed') {
+      if (mode === 'speed' && !calmMode) {
         nextLives = lives - 1;
         setLives(nextLives);
       }
@@ -168,7 +173,7 @@ export function ChallengePage() {
       }
     }
 
-    if (mode === 'speed' && nextLives <= 0) {
+    if (mode === 'speed' && !calmMode && nextLives <= 0) {
       window.setTimeout(() => {
         finishGame(nextPlayerScore, nextBotScore, 'speed');
       }, 650);
@@ -193,11 +198,14 @@ export function ChallengePage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
+          <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+            Cabaran Pilihan (Latihan Sambil Bermain)
+          </div>
+          <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
             Arena Cabaran: Kuiz Kilat &amp; Lawan SainsBot
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Uji kepantasan ingatan konsep KSSM sambil mengumpul syiling dan XP secara percuma.
+            Kelajuan menguji ketangkasan ingatan, bukan penguasaan mendalam sains. Pelajar digalakkan menguasai nota bab dahulu sebelum mencuba mod bermasa.
           </p>
         </div>
 
@@ -251,7 +259,7 @@ export function ChallengePage() {
                   Arked 7 Permainan Sains (77 Level Terbuka)
                 </h2>
                 <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                  Cuba Super Mario Sains, Alkimia Reaksi, Pelari Kuantum, Pengembara Orbit dan banyak lagi!
+                  Cuba Super Sains Bros, Alkimia Reaksi, Pelari Kuantum, Pengembara Orbit dan banyak lagi!
                 </p>
               </div>
             </div>
@@ -279,7 +287,10 @@ export function ChallengePage() {
                     <button
                       key={String(level)}
                       type="button"
-                      onClick={() => setFormFilter(level)}
+                      onClick={() => {
+                        setFormFilter(level);
+                        setSelectedForm(level);
+                      }}
                       className="rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-canvas)',
@@ -305,21 +316,52 @@ export function ChallengePage() {
               }}
             >
               <div className="space-y-3">
-                <div
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-2xl"
-                  style={{
-                    backgroundColor: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
-                  }}
-                >
-                  <Timer className="h-6 w-6" aria-hidden="true" />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-2xl"
+                    style={{
+                      backgroundColor: 'var(--accent-primary-soft)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <Timer className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold"
+                    style={{
+                      backgroundColor: 'var(--accent-gold-soft)',
+                      borderColor: 'var(--accent-gold)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <Timer className="h-3 w-3" aria-hidden="true" />
+                    <span>Bermasa 60s · Mod Tenang Tersedia</span>
+                  </span>
                 </div>
                 <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                  Kuiz Kilat 60 Saat
+                  {calmMode ? 'Kuiz Latihan (Mod Tenang)' : 'Kuiz Kilat 60 Saat'}
                 </h2>
                 <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                  Jawab seberapa banyak soalan objektif sebelum masa 60 saat tamat. Anda dibekalkan 3 nyawa untuk berlatih pantas.
+                  {calmMode
+                    ? 'Jawab soalan objektif tanpa had masa dan tanpa penalti nyawa supaya belajar kekal tenang.'
+                    : 'Jawab seberapa banyak soalan objektif sebelum masa 60 saat tamat. Anda dibekalkan 3 nyawa untuk berlatih pantas.'}
                 </p>
+                <label
+                  className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold"
+                  style={{
+                    backgroundColor: calmMode ? 'var(--accent-primary-soft)' : 'var(--bg-canvas)',
+                    borderColor: calmMode ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={calmMode}
+                    onChange={(e) => setCalmMode(e.target.checked)}
+                    className="h-4 w-4 shrink-0"
+                  />
+                  <span>Mod Tenang (Tanpa Pemasa &amp; Tanpa Had Nyawa)</span>
+                </label>
                 <div className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
                   {mcqPool.length} soalan tersedia dalam pilihan ini
                 </div>
@@ -328,9 +370,9 @@ export function ChallengePage() {
               <button
                 type="button"
                 onClick={() => startChallenge('speed')}
-                className="pill-cta mt-6 w-full px-5 py-3 text-sm"
+                className="pill-cta mt-6 min-h-[44px] w-full px-5 py-3 text-sm"
               >
-                <span>Mula Kuiz Kilat</span>
+                <span>{calmMode ? 'Mula Mod Tenang' : 'Mula Kuiz Kilat'}</span>
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
@@ -346,7 +388,7 @@ export function ChallengePage() {
               }}
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div
                     className="inline-flex h-12 w-12 items-center justify-center rounded-2xl"
                     style={{
@@ -356,7 +398,20 @@ export function ChallengePage() {
                   >
                     <Swords className="h-6 w-6" aria-hidden="true" />
                   </div>
-                  <SainsBotAvatar size={42} />
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold"
+                      style={{
+                        backgroundColor: 'var(--success-soft)',
+                        borderColor: 'var(--success)',
+                        color: 'var(--success)',
+                      }}
+                    >
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      <span>Tiada Pemasa · 10 Pusingan</span>
+                    </span>
+                    <SainsBotAvatar size={42} />
+                  </div>
                 </div>
                 <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
                   Lawan SainsBot (10 Pusingan)
@@ -416,23 +471,31 @@ export function ChallengePage() {
               }}
             >
               <div className="flex items-center gap-4">
-                <span className="tabular-nums flex items-center gap-1.5 text-base font-extrabold" style={{ color: timeLeft <= 10 ? 'var(--danger)' : 'var(--ink-primary)' }}>
-                  <Timer className="h-5 w-5" aria-hidden="true" />
-                  {timeLeft}s
-                </span>
-                <span className="flex items-center gap-1" aria-label={`Baki nyawa: ${lives}`}>
-                  {[1, 2, 3].map((heartNum) => (
-                    <Heart
-                      key={heartNum}
-                      className="h-4 w-4"
-                      style={{
-                        color: heartNum <= lives ? 'var(--danger)' : 'var(--border-strong)',
-                        fill: heartNum <= lives ? 'var(--danger)' : 'none',
-                      }}
-                      aria-hidden="true"
-                    />
-                  ))}
-                </span>
+                {calmMode ? (
+                  <span className="text-sm font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+                    Mod Tenang · Soalan {idx + 1} / {deck.length}
+                  </span>
+                ) : (
+                  <>
+                    <span className="tabular-nums flex items-center gap-1.5 text-base font-extrabold" style={{ color: timeLeft <= 10 ? 'var(--danger)' : 'var(--ink-primary)' }}>
+                      <Timer className="h-5 w-5" aria-hidden="true" />
+                      {timeLeft}s
+                    </span>
+                    <span className="flex items-center gap-1" aria-label={`Baki nyawa: ${lives}`}>
+                      {[1, 2, 3].map((heartNum) => (
+                        <Heart
+                          key={heartNum}
+                          className="h-4 w-4"
+                          style={{
+                            color: heartNum <= lives ? 'var(--danger)' : 'var(--border-strong)',
+                            fill: heartNum <= lives ? 'var(--danger)' : 'none',
+                          }}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </span>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center gap-3 text-sm font-extrabold">

@@ -51,9 +51,13 @@ function formatTimer(seconds: number): string {
 }
 
 export function UasaSimulatorPage() {
-  const { prefs, saveUasaAttempt } = useApp();
-  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>('all');
+  const { prefs, saveUasaAttempt, setSelectedForm } = useApp();
+  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(prefs.selectedForm);
   const [mode, setMode] = useState<ExamMode>('quick');
+
+  useEffect(() => {
+    setFormFilter(prefs.selectedForm);
+  }, [prefs.selectedForm]);
   const [stage, setStage] = useState<'setup' | 'exam' | 'result'>('setup');
   const [seed, setSeed] = useState(1);
 
@@ -206,7 +210,7 @@ export function UasaSimulatorPage() {
             Simulator Ujian Akhir Sesi Akademik (UASA)
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Soalan dibahagikan kepada Bahagian A (Objektif), Bahagian B (KPS &amp; Struktur), dan Bahagian C (KBAT) mengikut standard KPM.
+            Soalan dibahagikan kepada Bahagian A (Objektif), Bahagian B (KPS &amp; Struktur), dan Bahagian C (KBAT) mengikut format latihan UASA.
           </p>
         </div>
 
@@ -229,7 +233,10 @@ export function UasaSimulatorPage() {
                   <button
                     key={String(lvl)}
                     type="button"
-                    onClick={() => setFormFilter(lvl)}
+                    onClick={() => {
+                      setFormFilter(lvl);
+                      setSelectedForm(lvl);
+                    }}
                     className="rounded-xl border px-4 py-2 text-xs font-bold transition-colors sm:text-sm"
                     style={{
                       backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-canvas)',
@@ -326,14 +333,14 @@ export function UasaSimulatorPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
                 <Award className="h-4 w-4" aria-hidden="true" />
-                <span>Kad Laporan Rasmi UASA (+50 XP)</span>
+                <span>Kad Laporan Latihan UASA (+50 XP)</span>
               </div>
               <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
                 Gred {lastAttempt.grade}: {gradeInfo.label}
               </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
                 {gradeInfo.isSkorA
-                  ? 'Tahniah! Anda mencapai paras Skor A KPM (>= 82%).'
+                  ? 'Tahniah! Anda mencapai sasaran Skor A (>= 82%) bagi gred anggaran UASA.'
                   : 'Teruskan ulang kaji bab yang terlepas untuk mencapai sasaran Skor A (82%).'}
               </p>
             </div>
@@ -438,9 +445,21 @@ export function UasaSimulatorPage() {
         </div>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-            Semakan Jawapan Terperinci
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+              Semakan Jawapan Terperinci
+            </h2>
+          </div>
+          <div
+            className="rounded-2xl border p-3.5 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              borderColor: 'var(--accent-gold)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            Semakan Kata Kunci Automatik (Anggaran Latihan · rujuk contoh jawapan/guru untuk markah rasmi).
+          </div>
           {gradedItems.map((g, i) => {
             const full = g.earnedMarks === g.item.maxMarks;
             return (
@@ -704,7 +723,7 @@ export function UasaSimulatorPage() {
           )}
 
           {!isMcq && !isMatching && (
-            <div className="mt-5">
+            <div className="mt-5 space-y-2">
               <textarea
                 rows={4}
                 value={textAnswers[q.id] ?? ''}
@@ -719,6 +738,9 @@ export function UasaSimulatorPage() {
                   color: 'var(--ink-primary)',
                 }}
               />
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                Semakan Kata Kunci Automatik (Anggaran Latihan · rujuk contoh jawapan/guru untuk markah rasmi).
+              </p>
             </div>
           )}
 

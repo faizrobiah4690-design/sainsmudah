@@ -12,11 +12,42 @@ interface PagesContext {
 interface IncomingBody {
   messages?: Array<{ role: string; content: string }>;
   query?: string;
-  model?: string;
 }
 
 const DEFAULT_BASE_URL = 'https://api.z.ai/api/paas/v4/chat/completions';
 const DEFAULT_MODEL = 'glm-4.5-flash';
+const TUTOR_SYSTEM_PROMPT =
+  'Anda ialah tutor Sains KSSM Tingkatan 1, 2 dan 3 di Malaysia. Jawab dengan jelas, ringkas, tepat, dan mudah difahami dalam Bahasa Melayu (sertakan istilah DLP jika diminta). Fokus pada konsep teras, analogi kehidupan harian di Malaysia, dan kata kunci pemeriksa UASA.';
+const SECURITY_HEADERS = {
+  'Content-Type': 'application/json',
+  'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store',
+};
+
+function buildSanitizedMessages(body: IncomingBody): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
+  const safeCallerMessages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+
+  if (Array.isArray(body.messages)) {
+    for (const msg of body.messages) {
+      if (typeof msg !== 'object' || msg === null) continue;
+      if (msg.role !== 'user' && msg.role !== 'assistant') continue;
+      if (typeof msg.content !== 'string') continue;
+      const trimmed = msg.content.trim().slice(0, 800);
+      if (!trimmed) continue;
+      safeCallerMessages.push({ role: msg.role, content: trimmed });
+      if (safeCallerMessages.length >= 6) break;
+    }
+  }
+
+  if (safeCallerMessages.length === 0) {
+    const fallbackQuery = String(body.query ?? '').trim().slice(0, 800);
+    if (fallbackQuery) {
+      safeCallerMessages.push({ role: 'user', content: fallbackQuery });
+    }
+  }
+
+  return [{ role: 'system', content: TUTOR_SYSTEM_PROMPT }, ...safeCallerMessages];
+}
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const apiKey = context.env.AI_API_KEY;
@@ -25,7 +56,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       JSON.stringify({
         error: 'Pemboleh ubah AI_API_KEY belum ditetapkan pada pelayan Cloudflare Pages.',
       }),
-      { status: 503, headers: { 'Content-Type': 'application/json' } },
+      { status: 503, headers: SECURITY_HEADERS },
     );
   }
 
@@ -35,16 +66,20 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   } catch {
     return new Response(JSON.stringify({ error: 'Permintaan JSON tidak sah.' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
+      headers: SECURITY_HEADERS,
     });
   }
 
-  const messages = Array.isArray(body.messages) && body.messages.length > 0
-    ? body.messages.slice(0, 6)
-    : [{ role: 'user', content: String(body.query ?? '').slice(0, 800) }];
+  const messages = buildSanitizedMessages(body);
+  if (messages.length <= 1) {
+    return new Response(JSON.stringify({ error: 'Soalan tidak boleh kosong.' }), {
+      status: 400,
+      headers: SECURITY_HEADERS,
+    });
+  }
 
   const targetUrl = context.env.AI_BASE_URL || DEFAULT_BASE_URL;
-  const model = context.env.AI_MODEL || body.model || DEFAULT_MODEL;
+  const model = context.env.AI_MODEL || DEFAULT_MODEL;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -68,12 +103,12 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const text = await upstream.text();
     return new Response(text, {
       status: upstream.status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: SECURITY_HEADERS,
     });
   } catch {
     return new Response(JSON.stringify({ error: 'Gagal menghubungi pelayan AI huluan.' }), {
       status: 502,
-      headers: { 'Content-Type': 'application/json' },
+      headers: SECURITY_HEADERS,
     });
   } finally {
     clearTimeout(timer);
