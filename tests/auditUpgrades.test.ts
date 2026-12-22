@@ -651,5 +651,24 @@ describe('Audit Upgrades Verification Suite', () => {
       );
       expect(ctxSrc).toMatch(/isFirstRating\s*\?\s*awardXpAndStreak\(/);
     });
+
+    it('index.html exposes complete 1200x630 Open Graph and Twitter Card link preview metadata backed by public/og-preview.png', () => {
+      const html = readProjectFile('index.html');
+      expect(html).not.toContain('\u2014');
+      expect(html).toContain('property="og:image" content="https://sainsmudah.pages.dev/og-preview.png"');
+      expect(html).toContain('property="og:image:width" content="1200"');
+      expect(html).toContain('property="og:image:height" content="630"');
+      expect(html).toContain('name="twitter:card" content="summary_large_image"');
+      expect(html).toContain('name="twitter:image" content="https://sainsmudah.pages.dev/og-preview.png"');
+
+      const buf = readFileSync(join(ROOT, 'public', 'og-preview.png'));
+      // Valid PNG signature: 89 50 4E 47 0D 0A 1A 0A
+      expect(buf.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+      const width = buf.readUInt32BE(16);
+      const height = buf.readUInt32BE(20);
+      expect(width).toBe(1200);
+      expect(height).toBe(630);
+      expect(buf.length).toBeLessThan(350_000);
+    });
   });
 });
