@@ -1,0 +1,559 @@
+import { CheckCircle2, HelpCircle, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { scoreStructuredAnswer } from '../../lib/mastery';
+import type { QuizQuestion, QuizTier } from '../../types/science';
+
+interface TieredQuizProps {
+  questions: QuizQuestion[];
+  quizAnswers: Record<string, { correct: boolean; attempts: number }>;
+  dlpMode: boolean;
+  onRecordAnswer: (questionId: string, correct: boolean) => void;
+}
+
+const TIER_FILTERS: Array<{ value: 'all' | QuizTier; label: string }> = [
+  { value: 'all', label: 'Semua Soalan' },
+  { value: 1, label: 'Tahap 1: Asas (Bhg A)' },
+  { value: 2, label: 'Tahap 2: KPS (Bhg B)' },
+  { value: 3, label: 'Tahap 3: KBAT (Bhg C)' },
+];
+
+function deterministicShuffle(items: string[], seedStr: string): string[] {
+  const arr = [...items];
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) % 1000003;
+  }
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    seed = (seed * 1103515245 + 12345) % 2147483647;
+    const j = seed % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+export function TieredQuiz({
+  questions,
+  quizAnswers,
+  dlpMode,
+  onRecordAnswer,
+}: TieredQuizProps) {
+  const [tierFilter, setTierFilter] = useState<'all' | QuizTier>('all');
+
+  const filteredQuestions = useMemo(() => {
+    if (tierFilter === 'all') return questions;
+    return questions.filter((q) => q.tier === tierFilter);
+  }, [questions, tierFilter]);
+
+  const correctCount = useMemo(
+    () => questions.filter((q) => quizAnswers[q.id]?.correct).length,
+    [questions, quizAnswers],
+  );
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {TIER_FILTERS.map((f) => {
+            const active = tierFilter === f.value;
+            return (
+              <button
+                key={String(f.value)}
+                type="button"
+                onClick={() => setTierFilter(f.value)}
+                className="rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-muted)',
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                  color: active ? 'var(--ink-on-accent)' : 'var(--ink-secondary)',
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="tabular-nums text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+          Skor Bab: <span style={{ color: 'var(--success)' }}>{correctCount}</span> / {questions.length} betul
+        </div>
+      </div>
+
+      {filteredQuestions.length === 0 ? (
+        <div
+          className="rounded-2xl border p-6 text-center text-sm"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--ink-muted)',
+          }}
+        >
+          Tiada soalan dalam kategori ini.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredQuestions.map((question, idx) => (
+            <QuestionCard
+              key={question.id}
+              index={idx + 1}
+              question={question}
+              savedResult={quizAnswers[question.id]}
+              dlpMode={dlpMode}
+              onRecordAnswer={onRecordAnswer}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface QuestionCardProps {
+  index: number;
+  question: QuizQuestion;
+  savedResult?: { correct: boolean; attempts: number };
+  dlpMode: boolean;
+  onRecordAnswer: (questionId: string, correct: boolean) => void;
+}
+
+function QuestionCard({
+  index,
+  question,
+  savedResult,
+  dlpMode,
+  onRecordAnswer,
+}: QuestionCardProps) {
+  const [showHint, setShowHint] = useState(false);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [structuredText, setStructuredText] = useState('');
+  const [activeLeft, setActiveLeft] = useState<string | null>(null);
+  const [pairMap, setPairMap] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+
+  const shuffledRights = useMemo(() => {
+    if (!question.matchingPairs) return [];
+    return deterministicShuffle(
+      question.matchingPairs.map((p) => p.right),
+      question.id,
+    );
+  }, [question.matchingPairs, question.id]);
+
+  const structuredEval = useMemo(() => {
+    if (!question.keywords || !submitted) return null;
+    return scoreStructuredAnswer(structuredText, question.keywords);
+  }, [question.keywords, structuredText, submitted]);
+
+  const tierLabel =
+    question.tier === 1
+      ? 'Tahap 1: Asas'
+      : question.tier === 2
+        ? 'Tahap 2: KPS'
+        : 'Tahap 3: KBAT';
+
+  const handleMcqSubmit = (optIdx: number) => {
+    if (submitted) return;
+    setSelectedOption(optIdx);
+    const correct = optIdx === question.correctIndex;
+    setIsCorrect(correct);
+    setSubmitted(true);
+    onRecordAnswer(question.id, correct);
+  };
+
+  const handleMatchRightClick = (rightText: string) => {
+    if (submitted || !activeLeft) return;
+    setPairMap((prev) => ({
+      ...prev,
+      [activeLeft]: rightText,
+    }));
+    setActiveLeft(null);
+  };
+
+  const handleMatchSubmit = () => {
+    if (!question.matchingPairs) return;
+    const allMatched = question.matchingPairs.every(
+      (pair) => pairMap[pair.left] === pair.right,
+    );
+    setIsCorrect(allMatched);
+    setSubmitted(true);
+    onRecordAnswer(question.id, allMatched);
+  };
+
+  const handleStructuredSubmit = () => {
+    const res = scoreStructuredAnswer(structuredText, question.keywords ?? []);
+    const pass = res.scoreRatio >= 0.5;
+    setIsCorrect(pass);
+    setSubmitted(true);
+    onRecordAnswer(question.id, pass);
+  };
+
+  const handleReset = () => {
+    setSelectedOption(null);
+    setStructuredText('');
+    setActiveLeft(null);
+    setPairMap({});
+    setSubmitted(false);
+    setIsCorrect(null);
+  };
+
+  const isMcq = Array.isArray(question.options) && typeof question.correctIndex === 'number';
+  const isMatching =
+    Array.isArray(question.matchingPairs) && question.matchingPairs.length > 0;
+  const isStructured = !isMcq && !isMatching;
+
+  return (
+    <article
+      className="rounded-2xl border p-4 sm:p-6"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-subtle)',
+        boxShadow: 'var(--shadow-sm)',
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="rounded-md px-2.5 py-0.5 text-xs font-bold"
+            style={{
+              backgroundColor: 'var(--accent-primary-soft)',
+              color: 'var(--accent-primary)',
+            }}
+          >
+            S{index} · Bahagian {question.uasaSection}
+          </span>
+          <span
+            className="rounded-md px-2.5 py-0.5 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--bg-muted)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            {tierLabel}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {savedResult?.correct && (
+            <span
+              className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold"
+              style={{
+                backgroundColor: 'var(--success-soft)',
+                color: 'var(--success)',
+              }}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Dikuasai
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowHint((v) => !v)}
+            className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: showHint ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
+              borderColor: showHint ? 'var(--accent-gold)' : 'var(--border-subtle)',
+              color: showHint ? 'var(--accent-gold)' : 'var(--ink-secondary)',
+            }}
+          >
+            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{showHint ? 'Tutup Petunjuk' : 'Tunjuk Petunjuk'}</span>
+          </button>
+        </div>
+      </div>
+
+      <p className="mt-3 text-base font-semibold leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
+        {question.prompt}
+      </p>
+      {dlpMode && question.promptEn && (
+        <p className="mt-1 text-sm italic" style={{ color: 'var(--ink-muted)' }}>
+          {question.promptEn}
+        </p>
+      )}
+
+      {showHint && (
+        <div
+          className="mt-3 rounded-xl border p-3 text-sm"
+          style={{
+            backgroundColor: 'var(--accent-gold-soft)',
+            borderColor: 'var(--accent-gold)',
+            color: 'var(--ink-primary)',
+          }}
+        >
+          <strong>Petunjuk: </strong>
+          {question.hint}
+        </div>
+      )}
+
+      {isMcq && question.options && (
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {question.options.map((opt, optIdx) => {
+            const isPicked = selectedOption === optIdx;
+            const isAnswer = optIdx === question.correctIndex;
+            let bg = 'var(--bg-canvas)';
+            let border = 'var(--border-subtle)';
+            let ink = 'var(--ink-primary)';
+
+            if (submitted) {
+              if (isAnswer) {
+                bg = 'var(--success-soft)';
+                border = 'var(--success)';
+              } else if (isPicked && !isAnswer) {
+                bg = 'var(--danger-soft)';
+                border = 'var(--danger)';
+              }
+            }
+
+            return (
+              <button
+                key={optIdx}
+                type="button"
+                disabled={submitted}
+                onClick={() => handleMcqSubmit(optIdx)}
+                className="flex items-start gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:cursor-default"
+                style={{ backgroundColor: bg, borderColor: border, color: ink }}
+              >
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  {String.fromCharCode(65 + optIdx)}
+                </span>
+                <span className="min-w-0 flex-1">{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {isMatching && question.matchingPairs && (
+        <div className="mt-4 space-y-3">
+          <p className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            Cara jawab: Klik satu item di lajur kiri, kemudian klik padanannya di lajur kanan.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-2">
+              {question.matchingPairs.map((pair) => {
+                const chosen = pairMap[pair.left];
+                const isSelected = activeLeft === pair.left;
+                const pairCorrect = submitted && chosen === pair.right;
+                const pairWrong = submitted && chosen !== pair.right;
+
+                let border = isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)';
+                let bg = isSelected ? 'var(--accent-primary-soft)' : 'var(--bg-canvas)';
+                if (pairCorrect) {
+                  border = 'var(--success)';
+                  bg = 'var(--success-soft)';
+                } else if (pairWrong) {
+                  border = 'var(--danger)';
+                  bg = 'var(--danger-soft)';
+                }
+
+                return (
+                  <button
+                    key={pair.left}
+                    type="button"
+                    disabled={submitted}
+                    onClick={() => setActiveLeft(pair.left)}
+                    className="w-full rounded-xl border p-3 text-left text-sm transition-colors"
+                    style={{ backgroundColor: bg, borderColor: border, color: 'var(--ink-primary)' }}
+                  >
+                    <div className="font-bold">{pair.left}</div>
+                    <div className="mt-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                      {chosen ? `Dipilih: ${chosen}` : 'Belum dipadankan'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-2">
+              {shuffledRights.map((rightText) => (
+                <button
+                  key={rightText}
+                  type="button"
+                  disabled={submitted || !activeLeft}
+                  onClick={() => handleMatchRightClick(rightText)}
+                  className="w-full rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:opacity-70"
+                  style={{
+                    backgroundColor: activeLeft ? 'var(--bg-surface)' : 'var(--bg-muted)',
+                    borderColor: activeLeft ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  {rightText}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!submitted && (
+            <button
+              type="button"
+              disabled={Object.keys(pairMap).length < question.matchingPairs.length}
+              onClick={handleMatchSubmit}
+              className="rounded-xl px-4 py-2 text-sm font-bold transition-opacity disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--ink-on-accent)',
+              }}
+            >
+              Semak Padanan
+            </button>
+          )}
+        </div>
+      )}
+
+      {isStructured && (
+        <div className="mt-4 space-y-3">
+          <textarea
+            value={structuredText}
+            onChange={(e) => setStructuredText(e.target.value)}
+            disabled={submitted}
+            rows={3}
+            placeholder="Taip jawapan anda dengan kata kunci sains yang tepat..."
+            className="w-full rounded-xl border p-3 text-sm"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--ink-primary)',
+            }}
+          />
+          {!submitted && (
+            <button
+              type="button"
+              disabled={structuredText.trim().length < 2}
+              onClick={handleStructuredSubmit}
+              className="rounded-xl px-4 py-2 text-sm font-bold transition-opacity disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--ink-on-accent)',
+              }}
+            >
+              Semak Kata Kunci Pemeriksa
+            </button>
+          )}
+        </div>
+      )}
+
+      {submitted && (
+        <div
+          className="mt-4 rounded-xl border p-4 text-sm"
+          style={{
+            backgroundColor: isCorrect ? 'var(--success-soft)' : 'var(--danger-soft)',
+            borderColor: isCorrect ? 'var(--success)' : 'var(--danger)',
+            color: 'var(--ink-primary)',
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-extrabold">
+              {isCorrect ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" style={{ color: 'var(--success)' }} aria-hidden="true" />
+                  <span>Tepat! (+20 XP jika kali pertama betul)</span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-4 w-4" style={{ color: 'var(--danger)' }} aria-hidden="true" />
+                  <span>Belum tepat. Baca penjelasan di bawah dan cuba lagi.</span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cuba Semula</span>
+            </button>
+          </div>
+
+          {structuredEval && (
+            <div className="mt-3 space-y-2 rounded-lg p-3" style={{ backgroundColor: 'var(--bg-surface)' }}>
+              <div className="tabular-nums text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Padanan Kata Kunci: {Math.round(structuredEval.scoreRatio * 100)}% (
+                {structuredEval.matched.length} / {structuredEval.matched.length + structuredEval.missed.length})
+              </div>
+              {structuredEval.matched.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {structuredEval.matched.map((kw) => (
+                    <span
+                      key={kw}
+                      className="rounded-md px-2 py-0.5 text-xs font-semibold"
+                      style={{
+                        backgroundColor: 'var(--success-soft)',
+                        color: 'var(--success)',
+                      }}
+                    >
+                      Hit: {kw}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {structuredEval.missed.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {structuredEval.missed.map((kw) => (
+                    <span
+                      key={kw}
+                      className="rounded-md px-2 py-0.5 text-xs font-semibold"
+                      style={{
+                        backgroundColor: 'var(--accent-gold-soft)',
+                        color: 'var(--accent-gold)',
+                      }}
+                    >
+                      Perlu ada: {kw}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {question.modelAnswer && (
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                  <strong style={{ color: 'var(--ink-primary)' }}>Contoh Jawapan Penuh: </strong>
+                  {question.modelAnswer}
+                </p>
+              )}
+            </div>
+          )}
+
+          {isMatching && question.matchingPairs && !isCorrect && (
+            <div className="mt-3 rounded-lg p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface)' }}>
+              <strong>Padanan Betul:</strong>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                {question.matchingPairs.map((pair) => (
+                  <li key={pair.left}>
+                    {pair.left} = {pair.right}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="mt-3 flex items-start gap-2 leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
+            <Sparkles
+              className="mt-0.5 h-4 w-4 shrink-0"
+              style={{ color: 'var(--accent-primary)' }}
+              aria-hidden="true"
+            />
+            <span>{question.explanation}</span>
+          </p>
+        </div>
+      )}
+    </article>
+  );
+}

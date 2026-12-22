@@ -1,0 +1,157 @@
+:root {
+  /* Surfaces - Pandai-Inspired Emerald & Mint Studio */
+  --bg-canvas: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-mint: #eafbf2;
+  --bg-mint-strong: #d5f6e5;
+  --bg-muted: #f2f6f4;
+
+  /* Borders */
+  --border-subtle: #c8ecd7;
+  --border-strong: #7fd6a8;
+
+  /* Typography & Ink (WCAG AA >= 4.5:1) */
+  --ink-primary: #172329;
+  --ink-secondary: #3b4b54;
+  --ink-muted: #566770;
+  --ink-on-accent: #ffffff;
+
+  /* Brand Emerald */
+  --accent-primary: #00854d;
+  --accent-primary-hover: #006b3d;
+  --accent-primary-vivid: #00b86b;
+  --accent-primary-soft: #e6f9ef;
+  --accent-forest: #0d4e3b;
+
+  /* SainsBot / Royal Cobalt Accent */
+  --accent-bot: #1d4ed8;
+  --accent-bot-deep: #17348a;
+  --accent-bot-ink: #17348a;
+  --accent-bot-soft: #e8efff;
+
+  /* Form Themes */
+  --theme-f1: #00854d;
+  --theme-f1-soft: #e6f9ef;
+  --theme-f2: #0a7490;
+  --theme-f2-soft: #e5f5fa;
+  --theme-f3: #c2590c;
+  --theme-f3-soft: #fef1e6;
+
+  /* Status & Gamification */
+  --accent-gold: #9a6500;
+  --accent-gold-soft: #fff6d6;
+  --danger: #c82333;
+  --danger-soft: #fdecef;
+  --success: #00854d;
+  --success-soft: #e6f9ef;
+
+  /* Footer Dark Charcoal */
+  --footer-bg: #161d22;
+  --footer-surface: #202a31;
+  --footer-ink: #f1f5f9;
+  --footer-muted: #9fb0bc;
+  --footer-border: #2c3942;
+
+  /* Typography Families */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Elevation & Radii */
+  --shadow-sm: 0 1px 2px rgba(13, 78, 59, 0.05), 0 1px 3px rgba(13, 78, 59, 0.04);
+  --shadow-md: 0 8px 24px rgba(13, 78, 59, 0.09), 0 2px 8px rgba(13, 78, 59, 0.05);
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  /* Game Arena Tokens (Light Mode) */
+  --game-sky: #60b8f0;
+  --game-sky-bottom: #d8f1ff;
+  --game-ground: #2d8a4e;
+  --game-brick: #b5542c;
+  --game-gold: #f5b700;
+  --game-crimson: #d62839;
+  --game-cyan: #0891b2;
+  --game-violet: #7c3aed;
+  --game-emerald: #059669;
+  --game-amber: #d97706;
+  --game-space: #0f1b33;
+  --game-ink: #102027;
+  --game-panel: #f6fbf8;
+  --game-panel-border: #b6dfc8;
+}
+
+[data-theme='dark'] {
+  /* Surfaces - Deep Observatory Emerald-Slate */
+  --bg-canvas: #0b1412;
+  --bg-surface: #12201d;
+  --bg-elevated: #182b27;
+  --bg-mint: #122822;
+  --bg-mint-strong: #18362e;
+  --bg-muted: #1b2f2a;
+
+  /* Borders */
+  --border-subtle: #244038;
+  --border-strong: #376155;
+
+  /* Typography & Ink (WCAG AA >= 4.5:1) */
+  --ink-primary: #eef6f3;
+  --ink-secondary: #c2d6cf;
+  --ink-muted: #8fa9a0;
+  --ink-on-accent: #071912;
+
+  /* Brand Emerald */
+  --accent-primary: #34d399;
+  --accent-primary-hover: #52dfa9;
+  --accent-primary-vivid: #10b981;
+  --accent-primary-soft: rgba(52, 211, 153, 0.16);
+  --accent-forest: #6ee7b7;
+
+  /* SainsBot / Royal Cobalt Accent */
+  --accent-bot: #60a5fa;
+  --accent-bot-deep: #1e3a8a;
+  --accent-bot-ink: #f8fafc;
+  --accent-bot-soft: rgba(96, 165, 250, 0.16);
+
+  /* Form Themes */
+  --theme-f1: #34d399;
+  --theme-f1-soft: rgba(52, 211, 153, 0.16);
+  --theme-f2: #38bdf8;
+  --theme-f2-soft: rgba(56, 189, 248, 0.15);
+  --theme-f3: #fb923c;
+  --theme-f3-soft: rgba(251, 146, 60, 0.16);
+
+  /* Status & Gamification */
+  --accent-gold: #fbbf24;
+  --accent-gold-soft: rgba(251, 191, 36, 0.16);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.16);
+
+  /* Footer Dark Charcoal */
+  --footer-bg: #080f0d;
+  --footer-surface: #101c19;
+  --footer-ink: #eef6f3;
+  --footer-muted: #93aca3;
+  --footer-border: #1e332d;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+
+  /* Game Arena Tokens (Dark Mode) */
+  --game-sky: #163052;
+  --game-sky-bottom: #26507a;
+  --game-ground: #246a45;
+  --game-brick: #9f4929;
+  --game-gold: #fbbf24;
+  --game-crimson: #f87171;
+  --game-cyan: #22d3ee;
+  --game-violet: #a78bfa;
+  --game-emerald: #34d399;
+  --game-amber: #fb923c;
+  --game-space: #070d1a;
+  --game-ink: #eef6f3;
+  --game-panel: #13221f;
+  --game-panel-border: #2c4e44;
+}

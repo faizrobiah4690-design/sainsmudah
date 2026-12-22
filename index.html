@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SainsMudah: Kuasai Sains KSSM Tingkatan 1, 2 &amp; 3 Percuma</title>
+    <meta
+      name="description"
+      content="Platform belajar Sains KSSM Tingkatan 1, 2 dan 3 yang 100% percuma dengan makmal interaktif, analogi mudah faham, dan latihan UASA Skor A."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231652E5'/%3E%3Cpath d='M25 14h14M28 14v13l-11 19a5 5 0 0 0 4.3 7.5h21.4A5 5 0 0 0 47 46L36 27V14' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 40h22' stroke='%230E8A5F' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='30' cy='46' r='2.5' fill='%23ffffff'/%3E%3Ccircle cx='37' cy='44' r='2' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var raw =
+            localStorage.getItem('sainsmudah_prefs_v1') ||
+            localStorage.getItem('sainsmudah_prefs');
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {
+          // Abaikan ralat localStorage jika mod peribadi aktif
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
