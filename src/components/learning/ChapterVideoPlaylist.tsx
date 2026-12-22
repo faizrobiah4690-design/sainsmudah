@@ -75,11 +75,11 @@ export function ChapterVideoPlaylist({
               className="text-lg font-extrabold sm:text-xl"
               style={{ color: 'var(--ink-primary)' }}
             >
-              Video Pembelajaran YouTube (BM &amp; Visual Antarabangsa)
+              Video Visual Konsep &amp; Teori Sains (Antarabangsa · CC)
             </h2>
           </div>
           <p className="mt-1 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
-            Tingkatan {form} · {chapterTitle} ({videos.length} video pilihan disahkan)
+            Tingkatan {form} · {chapterTitle} ({videos.length} video animasi &amp; visual berkualiti tinggi untuk faham konsep; rujuk nota KSSM untuk kata kunci peperiksaan)
           </p>
         </div>
 

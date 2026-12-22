@@ -141,21 +141,7 @@ export function GamesHubPage() {
   if (selectedGame && activeLevel) {
     const nextLevelNum = activeLevel.levelNumber < 11 ? activeLevel.levelNumber + 1 : undefined;
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-          <Link
-            to={`/permainan/${selectedGame.id}`}
-            className="inline-flex items-center gap-1.5 hover:underline"
-            style={{ color: 'var(--accent-primary)' }}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Peta Tahap {selectedGame.title}</span>
-          </Link>
-          <span style={{ color: 'var(--ink-muted)' }}>
-            {selectedGame.controlsHint}
-          </span>
-        </div>
-
+      <div className="mx-auto max-w-6xl px-3 py-3 sm:px-6 sm:py-4">
         <GameRenderer
           game={selectedGame}
           level={activeLevel}
@@ -164,6 +150,8 @@ export function GamesHubPage() {
           onComplete={handleCompleteRun}
           onExit={handleExitGame}
           onChangeDifficulty={handleChangeDifficulty}
+          onSelectLevel={(lvNum) => handleLaunchLevel(selectedGame.id, lvNum, activeDifficulty)}
+          levelProgress={progress.gameProgress}
           onNextLevel={
             nextLevelNum
               ? () => handleLaunchLevel(selectedGame.id, nextLevelNum, activeDifficulty)

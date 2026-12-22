@@ -122,8 +122,8 @@ function createInitialState(
     py: GAME_HEIGHT - 66,
     invulnTimer: 0,
     fireCooldown: 0,
-    autoFire: true,
-    spawnTimer: 0.4,
+    autoFire: false,
+    spawnTimer: 0.55,
     waveIndex: 0,
     totalWaves,
     waveKills: 0,
@@ -171,7 +171,7 @@ function createInitialState(
 }
 
 export function CelestialBlasterGame(props: GameEngineProps) {
-  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onChangeDifficulty } =
+  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onSelectLevel, levelProgress, onChangeDifficulty } =
     props;
   const diff = DIFFICULTY_CONFIGS[difficulty];
   const poolRef = useRef<ParticlePool>(new ParticlePool(48));
@@ -189,7 +189,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
   const [lives, setLives] = useState(diff.lives);
   const [combo, setCombo] = useState(0);
   const [novaPct, setNovaPct] = useState(25);
-  const [autoFire, setAutoFire] = useState(true);
+  const [autoFire, setAutoFire] = useState(false);
   const [paused, setPaused] = useState(false);
   const [relaxMode, setRelaxMode] = useState(false);
   const relaxModeRef = useRef(false);
@@ -214,7 +214,7 @@ export function CelestialBlasterGame(props: GameEngineProps) {
     setLives(diff.lives);
     setCombo(0);
     setNovaPct(25);
-    setAutoFire(true);
+    setAutoFire(false);
     setPaused(false);
     setActiveGate(null);
     setResult(null);
@@ -437,19 +437,34 @@ export function CelestialBlasterGame(props: GameEngineProps) {
           const items = isCorrect ? st.wave.correctItems : st.wave.wrongItems;
           const label = items[Math.floor(nextRand(st) * items.length)] ?? 'Sasaran';
           const w = Math.max(92, Math.min(148, 28 + label.length * 8.2));
-          const x = 30 + nextRand(st) * (GAME_WIDTH - w - 60);
-          st.targets.push({
-            x,
-            y: -44,
-            vx: (nextRand(st) - 0.5) * 48 * diff.speed,
-            vy: (62 + level.levelNumber * 3.5) * diff.speed,
-            w,
-            h: 34,
-            label,
-            isCorrect,
-            hp: 1,
-            phase: nextRand(st) * Math.PI * 2,
-          });
+          let x = 30 + nextRand(st) * (GAME_WIDTH - w - 60);
+          let clear = true;
+          for (let tries = 0; tries < 4; tries += 1) {
+            const overlapsTop = st.targets.some(
+              (other) => other.y < 60 && Math.abs(other.x + other.w * 0.5 - (x + w * 0.5)) < (other.w + w) * 0.55,
+            );
+            const tooCloseToPlayer = !isCorrect && Math.abs(x + w * 0.5 - st.px) < 60 && st.py < 180;
+            if (!overlapsTop && !tooCloseToPlayer) {
+              clear = true;
+              break;
+            }
+            clear = false;
+            x = 30 + nextRand(st) * (GAME_WIDTH - w - 60);
+          }
+          if (clear) {
+            st.targets.push({
+              x,
+              y: -44,
+              vx: (nextRand(st) - 0.5) * 44 * diff.speed,
+              vy: (58 + level.levelNumber * 3.2) * diff.speed,
+              w,
+              h: 34,
+              label,
+              isCorrect,
+              hp: 1,
+              phase: nextRand(st) * Math.PI * 2,
+            });
+          }
         }
       } else {
         // Boss logic
@@ -736,6 +751,19 @@ export function CelestialBlasterGame(props: GameEngineProps) {
         }
       }
 
+      // Subtle laser sightline from starfighter
+      ctx.save();
+      ctx.strokeStyle = pal.cyan;
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      ctx.moveTo(st.px, st.py - 22);
+      ctx.lineTo(st.px, 54);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
       // Player Starfighter
       const blink = st.invulnTimer > 0 && Math.floor(elapsed * 18) % 2 === 0;
       if (!blink) {
@@ -859,6 +887,8 @@ export function CelestialBlasterGame(props: GameEngineProps) {
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}

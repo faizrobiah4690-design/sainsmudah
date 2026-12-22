@@ -96,7 +96,7 @@ export function YouTubeVideoPlayer({
                   color: 'rgba(255, 255, 255, 0.98)',
                 }}
               >
-                {isEnglish ? 'Antarabangsa EN' : 'BM KSSM'}
+                {isEnglish ? 'Visual Konsep · EN' : 'BM KSSM'}
               </span>
 
               {video.hasCaptions && (
@@ -243,7 +243,7 @@ export function YouTubeVideoPlayer({
                 color: 'var(--ink-primary)',
               }}
             >
-              Sari kata (CC) diaktifkan. Anda boleh klik ikon Tetapan &gt; Subtitles &gt; Auto-translate &gt; Malay dalam pemain.
+              Video animasi &amp; visual antarabangsa untuk membantu faham konsep dan teori sains. Aktifkan Sari Kata (CC) &gt; Tetapan &gt; Subtitles &gt; Auto-translate &gt; Malay, dan rujuk nota KSSM untuk kata kunci peperiksaan.
             </p>
           )}
         </div>

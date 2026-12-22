@@ -89,7 +89,8 @@ export function isSafeKey(key: string): boolean {
 }
 
 function sanitizeFormLevel(value: unknown): FormLevel | 'all' {
-  return value === 1 || value === 2 || value === 3 ? value : 'all';
+  if (value === 'all') return 'all';
+  return value === 1 || value === 2 || value === 3 ? value : 1;
 }
 
 function sanitizeFontScale(value: unknown): FontScale {
@@ -121,7 +122,7 @@ export function createDefaultPreferences(): AppPreferences {
   return {
     dlpMode: false,
     theme: 'light',
-    selectedForm: 'all',
+    selectedForm: 1,
     fontSize: 'normal',
   };
 }

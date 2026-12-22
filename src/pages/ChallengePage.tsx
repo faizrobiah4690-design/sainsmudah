@@ -259,7 +259,7 @@ export function ChallengePage() {
                   Arked 7 Permainan Sains (77 Level Terbuka)
                 </h2>
                 <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                  Cuba Super Sains Bros, Alkimia Reaksi, Pelari Kuantum, Pengembara Orbit dan banyak lagi!
+                  Cuba Kembara Saintis, Alkimia Reaksi, Pelari Kuantum, Pengembara Orbit dan banyak lagi!
                 </p>
               </div>
             </div>

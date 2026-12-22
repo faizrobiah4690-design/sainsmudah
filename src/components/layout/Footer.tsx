@@ -88,7 +88,7 @@ export function Footer() {
             <ul className="space-y-2 text-xs font-medium">
               <li>
                 <Link to="/permainan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Arked Permainan Sains (Super Sains Bros)
+                  Arked Permainan Sains (Kembara Saintis)
                 </Link>
               </li>
               <li>

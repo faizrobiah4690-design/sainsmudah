@@ -266,7 +266,7 @@ export const PUZZLE_LEVELS: Record<number, PuzzleLevelDef> = {
   },
 };
 
-function buildGrid(levelNumber: number): { grid: GridTile[][]; def: PuzzleLevelDef } {
+export function buildGrid(levelNumber: number): { grid: GridTile[][]; def: PuzzleLevelDef } {
   const def = PUZZLE_LEVELS[levelNumber] ?? PUZZLE_LEVELS[1];
   const grid: GridTile[][] = Array.from({ length: ROWS }, () =>
     Array.from({ length: COLS }, () => ({
@@ -293,7 +293,7 @@ function buildGrid(levelNumber: number): { grid: GridTile[][]; def: PuzzleLevelD
   return { grid, def };
 }
 
-function traceBeams(grid: GridTile[][]): {
+export function traceBeams(grid: GridTile[][]): {
   segments: BeamSeg[];
   targetsTotal: number;
   targetsLit: number;
@@ -414,13 +414,14 @@ interface PuzzleState {
 }
 
 export function PrismaLazerGame(props: GameEngineProps) {
-  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onChangeDifficulty } =
+  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onSelectLevel, levelProgress, onChangeDifficulty } =
     props;
   const diff = DIFFICULTY_CONFIGS[difficulty];
   const poolRef = useRef<ParticlePool>(new ParticlePool(48));
   const questionsRef = useRef<ScienceGateQuestion[]>([]);
   const gateCursorRef = useRef(0);
   const completedRef = useRef(false);
+  const hoverCellRef = useRef<{ x: number; y: number } | null>(null);
 
   const init = buildGrid(level.levelNumber);
   const initTrace = traceBeams(init.grid);
@@ -704,13 +705,21 @@ export function PrismaLazerGame(props: GameEngineProps) {
           const tile = st.grid[y][x];
           const cx = GRID_X + x * CELL_W;
           const cy = GRID_Y + y * CELL_H;
+          const isHover =
+            hoverCellRef.current?.x === x &&
+            hoverCellRef.current?.y === y &&
+            !tile.fixed &&
+            tile.kind !== 'empty' &&
+            tile.kind !== 'wall' &&
+            tile.kind !== 'emitter' &&
+            tile.kind !== 'target';
           ctx.fillStyle = pal.bgSurface;
-          ctx.globalAlpha = tile.kind === 'wall' ? 0.35 : 0.14;
+          ctx.globalAlpha = tile.kind === 'wall' ? 0.35 : isHover ? 0.32 : 0.14;
           ctx.fillRect(cx + 2, cy + 2, CELL_W - 4, CELL_H - 4);
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = tile.hintFlash > 0 ? pal.gold : pal.panelBorder;
-          ctx.globalAlpha = tile.hintFlash > 0 ? 0.95 : 0.28;
-          ctx.lineWidth = tile.hintFlash > 0 ? 3 : 1;
+          ctx.strokeStyle = tile.hintFlash > 0 ? pal.gold : isHover ? pal.emerald : pal.panelBorder;
+          ctx.globalAlpha = tile.hintFlash > 0 || isHover ? 0.95 : 0.28;
+          ctx.lineWidth = tile.hintFlash > 0 ? 3 : isHover ? 2.5 : 1;
           ctx.strokeRect(cx + 2, cy + 2, CELL_W - 4, CELL_H - 4);
           ctx.globalAlpha = 1;
         }
@@ -778,6 +787,11 @@ export function PrismaLazerGame(props: GameEngineProps) {
             ctx.beginPath();
             ctx.arc(mx + DX[tile.dir] * 10, my + DY[tile.dir] * 10, 4.5, 0, Math.PI * 2);
             ctx.fill();
+            ctx.fillStyle = pal.gold;
+            ctx.font = 'bold 8px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('SUMBER', mx, my + 20);
           } else if (tile.kind === 'target') {
             ctx.fillStyle = tile.lit ? pal.emerald : pal.bgElevated;
             ctx.beginPath();
@@ -790,6 +804,11 @@ export function PrismaLazerGame(props: GameEngineProps) {
             ctx.beginPath();
             ctx.arc(mx, my, 7 + (tile.lit ? Math.sin(elapsed * 8) * 1.5 : 0), 0, Math.PI * 2);
             ctx.fill();
+            ctx.fillStyle = tile.lit ? pal.emerald : hudLight;
+            ctx.font = 'bold 8px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('SASARAN', mx, my + 21);
           } else if (tile.kind === 'mirror') {
             // Rotatable ring hint
             ctx.fillStyle = hudLight;
@@ -900,6 +919,8 @@ export function PrismaLazerGame(props: GameEngineProps) {
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}
@@ -950,6 +971,17 @@ export function PrismaLazerGame(props: GameEngineProps) {
         width={GAME_WIDTH}
         height={GAME_HEIGHT}
         onPointerDown={handleCanvasClick}
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const mx = (e.clientX - rect.left) * (GAME_WIDTH / rect.width);
+          const my = (e.clientY - rect.top) * (GAME_HEIGHT / rect.height);
+          const gx = Math.floor((mx - GRID_X) / CELL_W);
+          const gy = Math.floor((my - GRID_Y) / CELL_H);
+          hoverCellRef.current = gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS ? { x: gx, y: gy } : null;
+        }}
+        onPointerLeave={() => {
+          hoverCellRef.current = null;
+        }}
         className="block h-auto w-full cursor-pointer touch-none select-none"
         aria-label={`Kanvas ${game.title}`}
       />

@@ -7,6 +7,14 @@ import {
   getGameById,
   getRecommendedGamesForChapter,
 } from '../src/games/data/gamesCatalog';
+import { buildWorld, GROUND_Y, PLAYER_H, PLAYER_W } from '../src/games/engines/SuperMarioSainsGame';
+import { buildGrid, PUZZLE_LEVELS, traceBeams } from '../src/games/engines/PrismaLazerGame';
+import { buildLevelMap } from '../src/games/engines/ImunKubuGame';
+import {
+  buildOrbitalMap,
+  getLaunchVelocity,
+  stepProbePhysics,
+} from '../src/games/engines/OrbitSlingshotGame';
 import { getClassificationWave, getLevelQuestions } from '../src/games/core/scienceFeed';
 import { DIFFICULTY_CONFIGS } from '../src/games/types';
 import {
@@ -291,6 +299,119 @@ describe('SainsMudah Arcade Games Suite', () => {
       expect(legacyImported.progress.xp).toBe(120);
       expect(legacyImported.progress.streakDays).toBe(3);
     }
+  });
+
+  describe('Programmatic Playability & Geometry Verification (All 11 Levels)', () => {
+    it('Kembara Saintis (SuperMarioSains) has zero pipe-block traps, clearable pipes/pits, and clean coins across 11 levels x 3 modes', () => {
+      const game = getGameById('super-mario-sains')!;
+      for (const lv of game.levels) {
+        for (const diffKey of ['mudah', 'sederhana', 'sukar'] as const) {
+          const cfg = DIFFICULTY_CONFIGS[diffKey];
+          const w = buildWorld(lv.levelNumber, lv.seed, cfg.lives, cfg.speed);
+
+          // At least 3 question blocks
+          const qBlocks = w.blocks.filter((b) => b.kind === 'question');
+          expect(qBlocks.length, `L${lv.levelNumber} ${diffKey} needs >= 3 ? blocks`).toBeGreaterThanOrEqual(3);
+
+          // Every pipe must be easily jump-clearable (<= 64px) and NEVER directly under a block
+          for (const pipe of w.pipes) {
+            expect(pipe.h, `L${lv.levelNumber} pipe too tall: ${pipe.h}`).toBeLessThanOrEqual(64);
+            for (const block of w.blocks) {
+              const horizontalOverlap =
+                block.x < pipe.x + pipe.w + 40 && block.x + block.w > pipe.x - 40;
+              expect(
+                horizontalOverlap,
+                `L${lv.levelNumber} ${diffKey} pipe-block trap: pipe [${pipe.x},${pipe.x + pipe.w}] vs block [${block.x},${block.x + block.w}]`,
+              ).toBe(false);
+            }
+          }
+
+          // Every pit gap between ground segments must be safely jumpable (<= 106px)
+          const segs = [...w.groundSegs].sort((a, b) => a.x - b.x);
+          for (let i = 0; i < segs.length - 1; i += 1) {
+            const gap = segs[i + 1].x - (segs[i].x + segs[i].w);
+            expect(gap, `L${lv.levelNumber} ${diffKey} pit too wide: ${gap}px`).toBeLessThanOrEqual(106);
+          }
+
+          // No coin overlaps a block or pipe
+          const solids = [...w.blocks, ...w.pipes];
+          for (const c of w.coins) {
+            for (const s of solids) {
+              const hit =
+                c.x + c.r > s.x &&
+                c.x - c.r < s.x + s.w &&
+                c.y + c.r > s.y &&
+                c.y - c.r < s.y + s.h;
+              expect(hit, `L${lv.levelNumber} coin overlaps solid at (${c.x},${c.y})`).toBe(false);
+            }
+          }
+
+          // Flagpole sits solidly on final ground segment and spawn is safe
+          expect(w.py + PLAYER_H).toBe(GROUND_Y);
+          expect(w.px + PLAYER_W).toBeLessThan(segs[0].x + segs[0].w);
+          const lastSeg = segs[segs.length - 1];
+          expect(w.flagX).toBeGreaterThan(lastSeg.x);
+          expect(w.flagX).toBeLessThan(lastSeg.x + lastSeg.w);
+        }
+      }
+    });
+
+    it('Prisma Lazer solves 11/11 levels using each tile solvedRot', () => {
+      for (let lv = 1; lv <= 11; lv += 1) {
+        expect(PUZZLE_LEVELS[lv], `Missing puzzle level ${lv}`).toBeDefined();
+        const { grid } = buildGrid(lv);
+        for (const row of grid) {
+          for (const tile of row) {
+            if (!tile.fixed) tile.rot = tile.solvedRot;
+          }
+        }
+        const traced = traceBeams(grid);
+        expect(traced.targetsTotal, `Prisma L${lv} needs >= 1 target`).toBeGreaterThanOrEqual(1);
+        expect(traced.targetsLit, `Prisma L${lv} unsolved`).toBe(traced.targetsTotal);
+      }
+    });
+
+    it('Imun Kubu builds valid winding maps with >= 6 pads across all 11 levels', () => {
+      for (let lv = 1; lv <= 11; lv += 1) {
+        const { path, pads } = buildLevelMap(lv);
+        expect(path.length, `Imun L${lv} needs >= 5 path points`).toBeGreaterThanOrEqual(5);
+        expect(pads.length, `Imun L${lv} needs >= 6 build pads`).toBeGreaterThanOrEqual(6);
+      }
+    });
+
+    it('Orbit Slingshot makes every single beacon reachable across all 11 levels', () => {
+      const game = getGameById('orbit-slingshot')!;
+      for (const lv of game.levels) {
+        const map = buildOrbitalMap(lv.seed, lv.levelNumber, lv.waveOrHazardCount);
+        const reachable = new Array(map.beacons.length).fill(false);
+
+        for (let deg = -75; deg <= 75; deg += 3) {
+          for (let pwr = 30; pwr <= 100; pwr += 10) {
+            const vel = getLaunchVelocity(deg, pwr);
+            let x = map.launchX;
+            let y = map.launchY;
+            let vx = vel.vx;
+            let vy = vel.vy;
+            for (let step = 0; step < 260; step += 1) {
+              const next = stepProbePhysics(x, y, vx, vy, map.planets, 1 / 30);
+              x = next.x;
+              y = next.y;
+              vx = next.vx;
+              vy = next.vy;
+              if (x < -45 || x > 845 || y < -45 || y > 525) break;
+              if (map.planets.some((p) => Math.hypot(x - p.x, y - p.y) <= p.radius + 6)) break;
+              if (map.asteroids.some((a) => Math.hypot(x - a.x, y - a.y) <= a.radius + 7)) break;
+              map.beacons.forEach((b, bi) => {
+                if (Math.hypot(x - b.x, y - b.y) <= b.radius + 11) reachable[bi] = true;
+              });
+            }
+          }
+        }
+
+        const unreachable = reachable.filter((ok) => !ok).length;
+        expect(unreachable, `Orbit L${lv.levelNumber} has ${unreachable} unreachable beacon(s)`).toBe(0);
+      }
+    });
   });
 
   describe('Static DESIGN.md & RAM-safety compliance audit', () => {

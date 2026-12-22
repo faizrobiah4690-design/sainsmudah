@@ -207,11 +207,21 @@ export function UasaSimulatorPage() {
             <span>Simulasi Peperiksaan UASA</span>
           </div>
           <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
-            Simulator Ujian Akhir Sesi Akademik (UASA)
+            Simulator Latihan Ujian Akhir Sesi Akademik (UASA)
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
             Soalan dibahagikan kepada Bahagian A (Objektif), Bahagian B (KPS &amp; Struktur), dan Bahagian C (KBAT) mengikut format latihan UASA.
           </p>
+          <div
+            className="mt-3 rounded-2xl border p-3.5 text-xs font-semibold leading-relaxed"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              borderColor: 'var(--accent-gold)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            Penafian: Simulator ini ialah alat latihan kendiri berasaskan format UASA dan bukan peperiksaan rasmi Kementerian Pendidikan Malaysia (KPM). Markah dan gred yang dipaparkan hanyalah anggaran latihan.
+          </div>
         </div>
 
         <div
@@ -362,6 +372,17 @@ export function UasaSimulatorPage() {
                 Markah: {lastAttempt.score} / {lastAttempt.maxScore}
               </div>
             </div>
+          </div>
+
+          <div
+            className="mt-4 rounded-2xl border p-3.5 text-xs font-semibold leading-relaxed"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              borderColor: 'var(--accent-gold)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            Penafian: Simulator ini ialah alat latihan kendiri berasaskan format UASA dan bukan peperiksaan rasmi Kementerian Pendidikan Malaysia (KPM). Markah dan gred yang dipaparkan hanyalah anggaran latihan.
           </div>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -573,6 +594,17 @@ export function UasaSimulatorPage() {
             Hantar Kertas
           </button>
         </div>
+      </div>
+
+      <div
+        className="rounded-xl border px-3.5 py-2 text-xs font-semibold"
+        style={{
+          backgroundColor: 'var(--accent-gold-soft)',
+          borderColor: 'var(--accent-gold)',
+          color: 'var(--ink-primary)',
+        }}
+      >
+        Penafian: Alat latihan kendiri berasaskan format UASA (bukan peperiksaan rasmi KPM). Gred &amp; markah hanyalah anggaran latihan.
       </div>
 
       {confirmSubmit && (

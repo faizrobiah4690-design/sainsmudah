@@ -91,7 +91,7 @@ const FIXED_DT = 1 / 60;
 const GRAV_SOFTENING = 420;
 const MAX_FLIGHT_TIME = 7.2;
 
-function stepProbePhysics(
+export function stepProbePhysics(
   x: number,
   y: number,
   vx: number,
@@ -121,7 +121,7 @@ function stepProbePhysics(
   };
 }
 
-function getLaunchVelocity(angleDeg: number, powerPct: number): { vx: number; vy: number } {
+export function getLaunchVelocity(angleDeg: number, powerPct: number): { vx: number; vy: number } {
   const rad = (angleDeg * Math.PI) / 180;
   const speed = 150 + (powerPct / 100) * 320;
   return {
@@ -130,7 +130,7 @@ function getLaunchVelocity(angleDeg: number, powerPct: number): { vx: number; vy
   };
 }
 
-function buildOrbitalMap(
+export function buildOrbitalMap(
   seed: number,
   levelNumber: number,
   hazardCount: number,
@@ -271,6 +271,8 @@ export function OrbitSlingshotGame({
   onComplete,
   onExit,
   onNextLevel,
+  onSelectLevel,
+  levelProgress,
   onChangeDifficulty,
 }: GameEngineProps) {
   const diffConfig = DIFFICULTY_CONFIGS[difficulty];
@@ -720,7 +722,10 @@ export function OrbitSlingshotGame({
       let py = s.launchY;
       let pvx = vel.vx;
       let pvy = vel.vy;
-      const steps = 42 + s.previewBonus;
+      const baseSteps = diffConfig.hintVisible ? 62 : 42;
+      const steps = baseSteps + s.previewBonus;
+      const pts: Array<{ x: number; y: number }> = [];
+      let willHitBeacon = false;
 
       for (let i = 0; i < steps; i += 1) {
         const next = stepProbePhysics(px, py, pvx, pvy, s.planets, FIXED_DT * 2);
@@ -730,12 +735,22 @@ export function OrbitSlingshotGame({
         pvy = next.vy;
         const hitPlanet = s.planets.some((pl) => Math.hypot(px - pl.x, py - pl.y) <= pl.radius + 4);
         if (hitPlanet || px < 0 || px > w || py < 0 || py > h) break;
+        if (s.beacons.some((b) => !b.captured && Math.hypot(px - b.x, py - b.y) <= b.radius + 11)) {
+          willHitBeacon = true;
+        }
+        pts.push({ x: px, y: py });
+      }
 
+      for (let i = 0; i < pts.length; i += 1) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0.18, 0.9 - i / steps);
-        ctx.fillStyle = s.previewBonus > 0 ? palette.emerald : palette.cyan;
+        ctx.globalAlpha = Math.max(0.2, 0.92 - i / Math.max(1, pts.length));
+        ctx.fillStyle = willHitBeacon
+          ? palette.gold
+          : s.previewBonus > 0
+            ? palette.emerald
+            : palette.cyan;
         ctx.beginPath();
-        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.arc(pts[i].x, pts[i].y, willHitBeacon ? 3.2 : 2.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -839,7 +854,7 @@ export function OrbitSlingshotGame({
     }
 
     ctx.restore();
-  }, [level.biomeKey]);
+  }, [diffConfig.hintVisible, level.biomeKey]);
 
   const updateAimFromPointer = useCallback((clientX: number, clientY: number, rect: DOMRect) => {
     const s = simRef.current;
@@ -891,6 +906,8 @@ export function OrbitSlingshotGame({
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}
@@ -946,19 +963,34 @@ export function OrbitSlingshotGame({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={launchProbe}
-              disabled={isFlying || probesLeft <= 0}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--accent-primary)',
-                color: 'var(--ink-on-accent)',
-              }}
-            >
-              <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lancar ({probesLeft})</span>
-            </button>
+            {isFlying ? (
+              <button
+                type="button"
+                onClick={() => endProbeFlight('Prob dipanggil balik. Sasar semula!')}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--danger-soft)',
+                  color: 'var(--danger)',
+                  border: '1px solid var(--danger)',
+                }}
+              >
+                <span>Panggil Balik Prob</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={launchProbe}
+                disabled={probesLeft <= 0}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--accent-primary)',
+                  color: 'var(--ink-on-accent)',
+                }}
+              >
+                <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Lancar ({probesLeft})</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={triggerScienceHelp}

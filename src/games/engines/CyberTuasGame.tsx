@@ -130,7 +130,7 @@ function buildCourse(seed: number, levelNumber: number, hazardCount: number): {
     });
   }
 
-  const spacing = Math.max(250, 340 - levelNumber * 7);
+  const spacing = Math.max(295, 365 - levelNumber * 6);
   for (let x = 540; x < courseLength - 220; x += spacing) {
     const nearGate = gatePositions.some((gx) => Math.abs(gx - x) < 175);
     if (nearGate) {
@@ -188,6 +188,8 @@ export function CyberTuasGame({
   onComplete,
   onExit,
   onNextLevel,
+  onSelectLevel,
+  levelProgress,
   onChangeDifficulty,
 }: GameEngineProps) {
   const diffConfig = DIFFICULTY_CONFIGS[difficulty];
@@ -222,7 +224,7 @@ export function CyberTuasGame({
       combo: 0,
       distance: 0,
       courseLength: course.courseLength,
-      speed: (240 + level.levelNumber * 12) * diffConfig.speed,
+      speed: Math.min(390, (235 + level.levelNumber * 10) * diffConfig.speed),
       runnerY: FLOOR_Y - RUNNER_SIZE,
       runnerVy: 0,
       gravityDir: 1,
@@ -783,6 +785,36 @@ export function CyberTuasGame({
       ctx.fill();
     }
 
+    // Right-edge incoming obstacle warning badges
+    for (let i = 0; i < s.obstacles.length; i += 1) {
+      const ob = s.obstacles[i];
+      if (ob.hit || ob.kind === 'quiz-gate') continue;
+      const sx = ob.x - s.distance + RUNNER_X;
+      if (sx > w && sx < w + 260) {
+        const badgeY = Math.max(CEIL_Y + 20, Math.min(FLOOR_Y - 20, ob.y + ob.h * 0.5));
+        const badgeColor =
+          ob.kind === 'laser'
+            ? palette.crimson
+            : ob.kind === 'gate-light'
+              ? palette.cyan
+              : palette.amber;
+        ctx.fillStyle = badgeColor;
+        ctx.globalAlpha = 0.88;
+        drawRoundRect(ctx, w - 58, badgeY - 10, 52, 20, 6);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = palette.space;
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          ob.kind === 'laser' ? 'LASER' : ob.kind === 'gate-light' ? 'BIRU' : 'JINGGA',
+          w - 32,
+          badgeY,
+        );
+      }
+    }
+
     particlesRef.current.draw(ctx);
 
     // Runner avatar
@@ -885,6 +917,8 @@ export function CyberTuasGame({
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}

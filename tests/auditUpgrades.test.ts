@@ -67,12 +67,12 @@ function makeMasteredProgress(chapter: Chapter): ChapterProgress {
 
 describe('Audit Upgrades Verification Suite', () => {
   describe('1. Preference persistence & legacy v1 compatibility', () => {
-    it('createDefaultPreferences initializes selectedForm and fontSize cleanly', () => {
+    it('createDefaultPreferences initializes selectedForm to 1 and fontSize to normal', () => {
       const defaults = createDefaultPreferences();
       expect(defaults).toEqual({
         dlpMode: false,
         theme: 'light',
-        selectedForm: 'all',
+        selectedForm: 1,
         fontSize: 'normal',
       });
     });
@@ -110,7 +110,7 @@ describe('Audit Upgrades Verification Suite', () => {
       expect(imported.prefs).toEqual({
         dlpMode: true,
         theme: 'light',
-        selectedForm: 'all',
+        selectedForm: 1,
         fontSize: 'normal',
       });
     });
@@ -152,7 +152,7 @@ describe('Audit Upgrades Verification Suite', () => {
       expect(imported.prefs).toEqual({
         dlpMode: false,
         theme: 'dark',
-        selectedForm: 'all',
+        selectedForm: 1,
         fontSize: 'normal',
       });
     });
@@ -518,14 +518,24 @@ describe('Audit Upgrades Verification Suite', () => {
       }
     });
 
-    it('contains zero visible Nintendo/Mario trademark strings outside route id and SuperMarioSainsGame symbol', () => {
-      const trademarkPattern = /Super Mario|\bMario\b|\bGoomba\b|\bKoopa\b|\bBowser\b/i;
+    it('contains zero visible Nintendo/Mario/Bros trademark strings outside route id and SuperMarioSainsGame symbol', () => {
+      const trademarkPattern = /Super Mario|\bMario\b|\bGoomba\b|\bKoopa\b|\bBowser\b|\bBros\b/i;
       for (const relPath of UPDATED_FILES) {
         const scrubbed = readProjectFile(relPath)
           .replaceAll('super-mario-sains', '')
           .replaceAll('SuperMarioSainsGame', '');
         expect(scrubbed, `${relPath} contains trademark string`).not.toMatch(trademarkPattern);
       }
+    });
+
+    it('TieredQuiz requires 2nd attempt before showing Tunjuk Jawapan and UASA page carries KPM disclaimer', () => {
+      const quizSrc = readProjectFile('src/components/learning/TieredQuiz.tsx');
+      expect(quizSrc).toMatch(/mcqWrongPicks\.length\s*>=\s*2/);
+      expect(quizSrc).toContain('Cubaan 1 belum tepat');
+
+      const uasaSrc = readProjectFile('src/pages/UasaSimulatorPage.tsx');
+      expect(uasaSrc).toContain('bukan peperiksaan rasmi');
+      expect(uasaSrc).toContain('KPM');
     });
 
     it('verifies InteractiveSlotsStudio bypass removal and SainsBotDrawer 18+ consent gate + endpoint check', () => {

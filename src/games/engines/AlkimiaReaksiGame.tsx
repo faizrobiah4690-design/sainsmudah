@@ -132,6 +132,8 @@ export function AlkimiaReaksiGame({
   onComplete,
   onExit,
   onNextLevel,
+  onSelectLevel,
+  levelProgress,
   onChangeDifficulty,
 }: GameEngineProps) {
   const diffConfig = DIFFICULTY_CONFIGS[difficulty];
@@ -402,7 +404,7 @@ export function AlkimiaReaksiGame({
       if (s.spawnTimer <= 0 && s.orbs.length < 7) {
         s.spawnTimer = spawnInterval;
         const lane = Math.floor(nextRand(s) * LANE_COUNT);
-        const occupiedTop = s.orbs.some((o) => o.lane === lane && o.y < SPAWN_Y + 78);
+        const occupiedTop = s.orbs.some((o) => o.lane === lane && o.y < SPAWN_Y + 108);
         if (!occupiedTop) {
           const roll = nextRand(s);
           let kind: OrbKind = 'correct';
@@ -421,7 +423,7 @@ export function AlkimiaReaksiGame({
           }
 
           s.orbs.push({
-            id: s.nextOrbId,
+            id: s.nextOrbId++,
             lane,
             y: SPAWN_Y,
             speed: baseSpeed * (0.9 + nextRand(s) * 0.22),
@@ -696,9 +698,11 @@ export function AlkimiaReaksiGame({
       const orbColor =
         orb.kind === 'stabilizer'
           ? palette.gold
-          : orb.kind === 'correct'
-            ? palette.cyan
-            : palette.violet;
+          : diffConfig.hintVisible
+            ? orb.kind === 'correct'
+              ? palette.emerald
+              : palette.crimson
+            : palette.cyan;
 
       const dispLabel = truncateLabel(orb.label, 15);
       ctx.font = 'bold 12px Inter, system-ui, sans-serif';
@@ -829,7 +833,7 @@ export function AlkimiaReaksiGame({
     }
 
     ctx.restore();
-  }, [level.biomeKey]);
+  }, [diffConfig.hintVisible, level.biomeKey]);
 
   const { canvasRef } = useGameCanvas({
     paused: paused || Boolean(activeGate) || Boolean(result),
@@ -860,6 +864,8 @@ export function AlkimiaReaksiGame({
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}
@@ -960,7 +966,7 @@ export function AlkimiaReaksiGame({
           handleCanvasPointer(e.clientX, rect);
         }}
         onPointerMove={(e) => {
-          if (e.buttons === 1) {
+          if (e.pointerType === 'mouse' || e.buttons === 1) {
             const rect = e.currentTarget.getBoundingClientRect();
             handleCanvasPointer(e.clientX, rect);
           }

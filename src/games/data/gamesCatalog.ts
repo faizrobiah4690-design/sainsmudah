@@ -3,8 +3,8 @@ import type { GameLevelSpec, GameMetadata } from '../types';
 export const GAMES_CATALOG: GameMetadata[] = [
   {
     id: 'super-mario-sains',
-    title: 'Super Sains Bros: Kembara Platformer KSSM',
-    titleEn: 'Super Sains Bros: KSSM Platformer Quest',
+    title: 'Kembara Saintis: Lompat KSSM',
+    titleEn: 'Science Quest: KSSM Platformer',
     tagline: 'Lompat, kumpul syiling, pijak Pepijat Asid & Kumbang Virus serta buka pintu kuiz Sains KSSM dari Tingkatan 1 hingga 3!',
     genre: 'Platformer 2D',
     timingLabel: 'Ada Pemasa Tahap · Mod Santai 0.75x',

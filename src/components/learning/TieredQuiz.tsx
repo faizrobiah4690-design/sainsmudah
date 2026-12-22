@@ -180,7 +180,8 @@ function QuestionCard({
     setMcqWrongPicks(nextWrong);
     setShowHint(true);
 
-    if (nextWrong.length >= 2) {
+    const maxWrongBeforeAutoReveal = Math.max(3, (question.options?.length ?? 4) - 1);
+    if (nextWrong.length >= maxWrongBeforeAutoReveal) {
       setIsCorrect(false);
       setRevealed(true);
       setSubmitted(true);
@@ -376,6 +377,19 @@ function QuestionCard({
 
           {!submitted && mcqWrongPicks.length === 1 && (
             <div
+              className="rounded-xl border p-3 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-gold-soft)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              <span>Cubaan 1 belum tepat. Baca petunjuk di atas dan buat cubaan kedua anda!</span>
+            </div>
+          )}
+
+          {!submitted && mcqWrongPicks.length >= 2 && (
+            <div
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs font-semibold"
               style={{
                 backgroundColor: 'var(--accent-gold-soft)',
@@ -383,7 +397,7 @@ function QuestionCard({
                 color: 'var(--ink-primary)',
               }}
             >
-              <span>Belum tepat. Baca petunjuk dan cuba pilih semula!</span>
+              <span>Cubaan kedua masih belum tepat. Anda boleh cuba sekali lagi atau klik Tunjuk Jawapan.</span>
               <button
                 type="button"
                 onClick={handleRevealMcqAnswer}

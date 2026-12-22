@@ -33,10 +33,10 @@ import {
   type ScienceGateQuestion,
 } from '../types';
 
-const GROUND_Y = 408;
+export const GROUND_Y = 408;
 const GROUND_H = GAME_HEIGHT - GROUND_Y;
-const PLAYER_W = 28;
-const PLAYER_H = 36;
+export const PLAYER_W = 28;
+export const PLAYER_H = 36;
 const BLOCK_SIZE = 34;
 
 interface Rect {
@@ -180,7 +180,7 @@ function createRng(seed: number): () => number {
 
 const COIN_SYMBOLS = ['e-', 'pH', 'H2', 'Ω', 'N', '★'];
 
-function buildWorld(
+export function buildWorld(
   levelNumber: number,
   seed: number,
   lives: number,
@@ -219,106 +219,159 @@ function buildWorld(
     });
   }
 
-  // Deterministic ground with guaranteed-jumpable pits (68..116 px wide)
+  // Deterministic ground with guaranteed-jumpable pits (64..102 px wide)
+  // Disjoint zone reservation prevents pipe-under-block traps!
   const bossArenaStart = isBossLevel ? worldWidth - 620 : worldWidth - 360;
   let cursor = 0;
   let gateCounter = 0;
+  const blockSafeZones: Array<{ x1: number; x2: number }> = [];
+
+  const isZoneFree = (
+    zones: Array<{ x1: number; x2: number }>,
+    x1: number,
+    x2: number,
+    pad = 0,
+  ) => zones.every((z) => x2 + pad <= z.x1 || x1 - pad >= z.x2);
 
   while (cursor < bossArenaStart - 180) {
-    const segW = 280 + Math.floor(rng() * 210);
+    const segW = 300 + Math.floor(rng() * 200);
     const actualEnd = Math.min(cursor + segW, bossArenaStart - 90);
     const actualW = actualEnd - cursor;
     groundSegs.push({ x: cursor, y: GROUND_Y, w: actualW, h: GROUND_H });
 
-    // Place a warp pipe occasionally inside safe segment margins
-    if (cursor > 260 && actualW > 220 && rng() > 0.45) {
-      const pipeW = 46;
-      const pipeH = 50 + Math.floor(rng() * 34);
-      const pipeX = cursor + Math.floor(actualW * (0.42 + rng() * 0.25));
-      pipes.push({
-        x: pipeX,
-        y: GROUND_Y - pipeH,
-        w: pipeW,
-        h: pipeH,
-        lipH: 14,
-      });
-      // Floating coin arc above pipe
-      for (let ci = 0; ci < 3; ci += 1) {
-        coins.push({
-          x: pipeX - 18 + ci * 40,
-          y: GROUND_Y - pipeH - 42 - (ci === 1 ? 18 : 0),
-          r: 10,
-          symbol: COIN_SYMBOLS[(ci + levelNumber) % COIN_SYMBOLS.length],
-          collected: false,
-          phase: rng() * Math.PI * 2,
-        });
-      }
+    const occupiedZones: Array<{ x1: number; x2: number }> = [];
+    // Keep spawn safe area clear on segment 0
+    if (cursor === 0) {
+      occupiedZones.push({ x1: 0, x2: 185 });
     }
 
-    // Place brick + ? Science Block cluster
-    if (cursor > 160 && actualW > 170) {
-      const clusterCount = actualW > 320 ? 4 : 3;
-      const startX = cursor + 55 + Math.floor(rng() * Math.max(20, actualW - clusterCount * BLOCK_SIZE - 120));
-      const rowY = GROUND_Y - 118 - (rng() > 0.65 ? 36 : 0);
-      const qPos = Math.floor(clusterCount / 2);
-
-      for (let bi = 0; bi < clusterCount; bi += 1) {
-        const isQ = bi === qPos;
-        blocks.push({
-          x: startX + bi * BLOCK_SIZE,
-          y: rowY,
-          w: BLOCK_SIZE,
-          h: BLOCK_SIZE,
-          kind: isQ ? 'question' : 'brick',
-          bumpOffset: 0,
-          gateIndex: isQ ? gateCounter++ : -1,
-        });
-        if (!isQ && rng() > 0.4) {
-          coins.push({
-            x: startX + bi * BLOCK_SIZE + BLOCK_SIZE * 0.5,
-            y: rowY - 26,
-            r: 9,
-            symbol: COIN_SYMBOLS[(gateCounter + bi) % COIN_SYMBOLS.length],
-            collected: false,
-            phase: bi * 0.7,
+    let placedPipeOnSeg = false;
+    // Place warp pipe in a dedicated clear zone with >= 56px segment edge margins
+    if (cursor > 240 && actualW >= 240 && rng() > 0.42) {
+      const pipeW = 46;
+      const pipeH = 44 + Math.floor(rng() * 18); // strictly 44..62px (easy jump clearance!)
+      const minPx = cursor + 60;
+      const maxPx = actualEnd - pipeW - 60;
+      if (maxPx > minPx) {
+        const pipeX = minPx + Math.floor(rng() * (maxPx - minPx));
+        if (isZoneFree(occupiedZones, pipeX, pipeX + pipeW, 64)) {
+          pipes.push({
+            x: pipeX,
+            y: GROUND_Y - pipeH,
+            w: pipeW,
+            h: pipeH,
+            lipH: 14,
           });
+          occupiedZones.push({ x1: pipeX, x2: pipeX + pipeW });
+          placedPipeOnSeg = true;
+          // Clean coin arc high above pipe
+          for (let ci = 0; ci < 3; ci += 1) {
+            coins.push({
+              x: pipeX - 12 + ci * 35,
+              y: GROUND_Y - pipeH - 46 - (ci === 1 ? 18 : 0),
+              r: 10,
+              symbol: COIN_SYMBOLS[(ci + levelNumber) % COIN_SYMBOLS.length],
+              collected: false,
+              phase: rng() * Math.PI * 2,
+            });
+          }
         }
       }
     }
 
-    // Bounce spring occasionally
-    if (cursor > 320 && actualW > 200 && rng() > 0.62) {
-      const sx = cursor + actualW - 64;
-      springs.push({
-        x: sx,
-        y: GROUND_Y - 16,
-        w: 32,
-        h: 16,
-        compress: 0,
-      });
-      // High bonus coins reachable by spring
-      for (let ci = 0; ci < 3; ci += 1) {
-        coins.push({
-          x: sx + 16 + ci * 28,
-          y: GROUND_Y - 185 - ci * 12,
-          r: 10,
-          symbol: COIN_SYMBOLS[(ci + gateCounter) % COIN_SYMBOLS.length],
-          collected: false,
-          phase: ci * 0.5,
-        });
+    // Place brick + ? Science Block cluster ONLY in a non-pipe clear zone!
+    const clusterCount = actualW > 380 ? 4 : 3;
+    const clusterW = clusterCount * BLOCK_SIZE;
+    const rowY = GROUND_Y - 114;
+    if (actualW >= 200) {
+      const minBx = cursor + 56;
+      const maxBx = actualEnd - clusterW - 56;
+      // Try up to 4 candidate offsets in this segment to find a pipe-free horizontal band
+      let chosenBx: number | null = null;
+      if (maxBx >= minBx) {
+        const candidates = [
+          minBx,
+          maxBx,
+          Math.floor((minBx + maxBx) * 0.5),
+          minBx + Math.floor(rng() * (maxBx - minBx + 1)),
+        ];
+        for (const cand of candidates) {
+          if (isZoneFree(occupiedZones, cand, cand + clusterW, 64)) {
+            chosenBx = cand;
+            break;
+          }
+        }
+      }
+      if (chosenBx !== null && (!placedPipeOnSeg || actualW >= 340)) {
+        const qPos = Math.floor(clusterCount / 2);
+        for (let bi = 0; bi < clusterCount; bi += 1) {
+          const isQ = bi === qPos;
+          blocks.push({
+            x: chosenBx + bi * BLOCK_SIZE,
+            y: rowY,
+            w: BLOCK_SIZE,
+            h: BLOCK_SIZE,
+            kind: isQ ? 'question' : 'brick',
+            bumpOffset: 0,
+            gateIndex: isQ ? gateCounter++ : -1,
+          });
+          if (!isQ && rng() > 0.35) {
+            coins.push({
+              x: chosenBx + bi * BLOCK_SIZE + BLOCK_SIZE * 0.5,
+              y: rowY - 30,
+              r: 9,
+              symbol: COIN_SYMBOLS[(gateCounter + bi) % COIN_SYMBOLS.length],
+              collected: false,
+              phase: bi * 0.7,
+            });
+          }
+        }
+        occupiedZones.push({ x1: chosenBx, x2: chosenBx + clusterW });
+      } else if (!placedPipeOnSeg && actualW >= 180) {
+        // Remember open clear segment for guaranteed Science Blocks fallback
+        blockSafeZones.push({ x1: cursor + 58, x2: actualEnd - 58 });
       }
     }
 
-    // Patrolling enemy on ground segment
+    // Bounce spring only in clear zone (>= 52px away from pipes, blocks, and pit edges)
+    if (cursor > 320 && actualW > 220 && rng() > 0.62) {
+      const springW = 32;
+      const sxCandidates = [actualEnd - 68, cursor + 54];
+      for (const sx of sxCandidates) {
+        if (sx >= cursor + 48 && sx + springW <= actualEnd - 48 && isZoneFree(occupiedZones, sx, sx + springW, 52)) {
+          springs.push({
+            x: sx,
+            y: GROUND_Y - 16,
+            w: springW,
+            h: 16,
+            compress: 0,
+          });
+          occupiedZones.push({ x1: sx, x2: sx + springW });
+          for (let ci = 0; ci < 3; ci += 1) {
+            coins.push({
+              x: sx + 16 + ci * 26,
+              y: GROUND_Y - 196 - ci * 10,
+              r: 10,
+              symbol: COIN_SYMBOLS[(ci + gateCounter) % COIN_SYMBOLS.length],
+              collected: false,
+              phase: ci * 0.5,
+            });
+          }
+          break;
+        }
+      }
+    }
+
+    // Patrolling enemy on ground segment (avoiding pipes)
     if (cursor > 260 && actualW > 180) {
-      const enemyCount = actualW > 360 && levelNumber >= 4 ? 2 : 1;
+      const enemyCount = actualW > 380 && levelNumber >= 4 ? 2 : 1;
       for (let ei = 0; ei < enemyCount; ei += 1) {
-        const margin = 30;
-        const patrolMin = cursor + margin + (ei * actualW) * 0.42;
-        const patrolMax = Math.min(cursor + actualW - margin - 30, patrolMin + 170);
-        if (patrolMax - patrolMin > 50) {
+        const margin = 32;
+        const patrolMin = cursor + margin + ei * actualW * 0.42;
+        const patrolMax = Math.min(actualEnd - margin - 30, patrolMin + 170);
+        if (patrolMax - patrolMin > 54) {
           const isKumbangVirus = (ei + levelNumber + gateCounter) % 3 === 0;
-          const speedBase = (isKumbangVirus ? 78 : 62) * (0.9 + levelNumber * 0.04) * diffSpeed;
+          const speedBase = (isKumbangVirus ? 76 : 60) * (0.9 + levelNumber * 0.04) * diffSpeed;
           enemies.push({
             x: patrolMin + (patrolMax - patrolMin) * 0.5,
             y: GROUND_Y - (isKumbangVirus ? 32 : 26),
@@ -338,27 +391,26 @@ function buildWorld(
       }
     }
 
-    // Make a safe jumpable pit (max 114 px, well below ~195px max jump distance)
-    const gapW = 72 + Math.floor(rng() * 42);
+    // Guaranteed-jumpable pit (64..102 px wide, max jump reach ~205px)
+    const gapW = 64 + Math.floor(rng() * 38);
     const nextStart = actualEnd + gapW;
     if (nextStart < bossArenaStart - 120) {
-      // Coin arc across pit
       for (let ci = 0; ci < 3; ci += 1) {
         const frac = (ci + 0.5) / 3;
         coins.push({
           x: actualEnd + gapW * frac,
-          y: GROUND_Y - 76 - (ci === 1 ? 26 : 0),
+          y: GROUND_Y - 76 - (ci === 1 ? 24 : 0),
           r: 10,
           symbol: COIN_SYMBOLS[(ci + levelNumber) % COIN_SYMBOLS.length],
           collected: false,
           phase: frac * Math.PI,
         });
       }
-      // Optional moving platform over wider pits or on mid-high levels
-      if (gapW > 96 || (rng() > 0.6 && levelNumber >= 3)) {
-        const platW = 72;
+      // Gentle moving platform over wider pits or on mid-high levels
+      if (gapW > 88 || (rng() > 0.58 && levelNumber >= 3)) {
+        const platW = 84;
         const baseX = actualEnd + (gapW - platW) * 0.5;
-        const baseY = GROUND_Y - 68;
+        const baseY = GROUND_Y - 56;
         platforms.push({
           x: baseX,
           y: baseY,
@@ -367,8 +419,8 @@ function buildWorld(
           baseX,
           baseY,
           rangeX: 0,
-          rangeY: 28,
-          speed: 1.8 + rng() * 0.7,
+          rangeY: 18,
+          speed: 1.6 + rng() * 0.5,
           phase: rng() * Math.PI * 2,
           dx: 0,
           dy: 0,
@@ -378,29 +430,60 @@ function buildWorld(
     cursor = nextStart;
   }
 
+  // Guarantee final gap before boss arena is never wider than 90px
+  const lastRegular = groundSegs[groundSegs.length - 1];
+  const arenaStartX = bossArenaStart - 20;
+  if (lastRegular) {
+    const gapToArena = arenaStartX - (lastRegular.x + lastRegular.w);
+    if (gapToArena > 90) {
+      // Extend the last regular segment to leave a clean, jumpable 72px gap
+      lastRegular.w = Math.max(lastRegular.w, arenaStartX - 72 - lastRegular.x);
+    }
+  }
+
   // Solid final arena + flagpole stretch
   groundSegs.push({
-    x: bossArenaStart - 20,
+    x: arenaStartX,
     y: GROUND_Y,
-    w: worldWidth - (bossArenaStart - 20) + 120,
+    w: worldWidth - arenaStartX + 120,
     h: GROUND_H,
   });
 
-  // Guarantee at least 3 Science Blocks per level
-  while (gateCounter < 3) {
-    const bx = 520 + gateCounter * 460;
-    if (bx < bossArenaStart - 80) {
+  // Guarantee at least 3 Science Blocks per level on clear non-pipe ground spots
+  const isClearOfPipesAndBlocks = (bx: number): boolean => {
+    const overGround = groundSegs.some((seg) => bx >= seg.x + 28 && bx + BLOCK_SIZE <= seg.x + seg.w - 28);
+    if (!overGround) return false;
+    const clearPipe = pipes.every((p) => bx + BLOCK_SIZE + 54 <= p.x || bx - 54 >= p.x + p.w);
+    const clearBlock = blocks.every((b) => bx + BLOCK_SIZE + 22 <= b.x || bx - 22 >= b.x + b.w);
+    return clearPipe && clearBlock;
+  };
+
+  for (const zone of blockSafeZones) {
+    if (gateCounter >= 3) break;
+    const bx = Math.floor((zone.x1 + zone.x2 - BLOCK_SIZE) * 0.5);
+    if (isClearOfPipesAndBlocks(bx)) {
       blocks.push({
         x: bx,
-        y: GROUND_Y - 124,
+        y: GROUND_Y - 114,
         w: BLOCK_SIZE,
         h: BLOCK_SIZE,
         kind: 'question',
         bumpOffset: 0,
         gateIndex: gateCounter++,
       });
-    } else {
-      break;
+    }
+  }
+  for (let scanX = 240; gateCounter < 3 && scanX < worldWidth - 220; scanX += 90) {
+    if (isClearOfPipesAndBlocks(scanX)) {
+      blocks.push({
+        x: scanX,
+        y: GROUND_Y - 114,
+        w: BLOCK_SIZE,
+        h: BLOCK_SIZE,
+        kind: 'question',
+        bumpOffset: 0,
+        gateIndex: gateCounter++,
+      });
     }
   }
 
@@ -408,7 +491,7 @@ function buildWorld(
   if (isBossLevel) {
     blocks.push({
       x: bossArenaStart + 110,
-      y: GROUND_Y - 118,
+      y: GROUND_Y - 114,
       w: BLOCK_SIZE,
       h: BLOCK_SIZE,
       kind: 'question',
@@ -417,7 +500,7 @@ function buildWorld(
     });
     blocks.push({
       x: bossArenaStart + 260,
-      y: GROUND_Y - 118,
+      y: GROUND_Y - 114,
       w: BLOCK_SIZE,
       h: BLOCK_SIZE,
       kind: 'question',
@@ -441,6 +524,34 @@ function buildWorld(
     });
   }
 
+  // Clean out or nudge any coin overlapping a block or pipe (zero clutter!)
+  const solidRects: Rect[] = [...blocks, ...pipes];
+  const cleanCoins: CoinItem[] = [];
+  for (const c of coins) {
+    let cx = c.x;
+    let cy = c.y;
+    let overlaps = solidRects.some(
+      (r) =>
+        cx + c.r + 6 > r.x &&
+        cx - c.r - 6 < r.x + r.w &&
+        cy + c.r + 6 > r.y &&
+        cy - c.r - 6 < r.y + r.h,
+    );
+    if (overlaps) {
+      cy = cy - 46;
+      overlaps = solidRects.some(
+        (r) =>
+          cx + c.r + 6 > r.x &&
+          cx - c.r - 6 < r.x + r.w &&
+          cy + c.r + 6 > r.y &&
+          cy - c.r - 6 < r.y + r.h,
+      );
+    }
+    if (!overlaps && cy > 52) {
+      cleanCoins.push({ ...c, x: cx, y: cy });
+    }
+  }
+
   return {
     worldWidth,
     gravity,
@@ -449,7 +560,7 @@ function buildWorld(
     platforms,
     springs,
     pipes,
-    coins,
+    coins: cleanCoins,
     enemies,
     fireballs: [],
     texts: [],
@@ -494,7 +605,7 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
 }
 
 export function SuperMarioSainsGame(props: GameEngineProps) {
-  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onChangeDifficulty } =
+  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onSelectLevel, levelProgress, onChangeDifficulty } =
     props;
   const diff = DIFFICULTY_CONFIGS[difficulty];
   const questionsRef = useRef<ScienceGateQuestion[]>([]);
@@ -1155,24 +1266,36 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       // 4. World-space draw
       const camX = Math.floor(w.camX);
 
-      // Ground segments
+      // Ground segments with rich KiraCerdas-grade brick & grass trim
       for (const seg of w.groundSegs) {
         const sx = seg.x - camX;
         if (sx + seg.w < -10 || sx > width + 10) continue;
         ctx.fillStyle = biome.ground;
         ctx.fillRect(sx, seg.y, seg.w, seg.h);
-        // Top grass/trim band
+        // Top grass/trim band + bright specular rim
         ctx.fillStyle = biome.accent;
-        ctx.fillRect(sx, seg.y, seg.w, 10);
-        // Crisp brick lines
+        ctx.fillRect(sx, seg.y, seg.w, 12);
+        ctx.fillStyle = hudLight;
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(sx, seg.y, seg.w, 3);
+        ctx.globalAlpha = 1;
+        // Staggered brick pattern
         ctx.strokeStyle = pal.ink;
-        ctx.globalAlpha = 0.16;
-        ctx.lineWidth = 1;
-        for (let tx = 0; tx < seg.w; tx += 36) {
+        ctx.globalAlpha = 0.2;
+        ctx.lineWidth = 1.2;
+        for (let row = 0; row < 3; row += 1) {
+          const ry = seg.y + 12 + row * 20;
           ctx.beginPath();
-          ctx.moveTo(sx + tx, seg.y + 10);
-          ctx.lineTo(sx + tx, seg.y + seg.h);
+          ctx.moveTo(sx, ry);
+          ctx.lineTo(sx + seg.w, ry);
           ctx.stroke();
+          const rowOffset = (row % 2) * 18;
+          for (let tx = rowOffset; tx < seg.w; tx += 36) {
+            ctx.beginPath();
+            ctx.moveTo(sx + tx, ry);
+            ctx.lineTo(sx + tx, ry + 20);
+            ctx.stroke();
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -1221,34 +1344,52 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         ctx.strokeRect(sx, y, sp.w, h);
       }
 
-      // Brick & Science Question blocks
+      // Brick & Science Question blocks with beveled highlights & rivets
       for (const b of w.blocks) {
         const sx = b.x - camX;
         if (sx + b.w < -10 || sx > width + 10) continue;
         const sy = b.y - b.bumpOffset;
         if (b.kind === 'question') {
-          const pulse = 0.85 + 0.15 * Math.sin(elapsed * 6 + b.x);
+          const pulse = 0.86 + 0.14 * Math.sin(elapsed * 6 + b.x);
           ctx.fillStyle = pal.gold;
-          ctx.fillRect(sx, sy, b.w, b.h);
-          ctx.strokeStyle = pal.ink;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(sx, sy, b.w, b.h);
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, b.w, b.h, 5);
+          ctx.fill();
+          ctx.fillStyle = hudLight;
+          ctx.globalAlpha = 0.35;
+          ctx.fillRect(sx + 3, sy + 3, b.w - 6, 4);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = pal.brick;
+          ctx.lineWidth = 2.4;
+          ctx.strokeRect(sx + 1, sy + 1, b.w - 2, b.h - 2);
+          // Corner rivets
+          ctx.fillStyle = pal.brick;
+          ctx.fillRect(sx + 4, sy + 4, 3, 3);
+          ctx.fillRect(sx + b.w - 7, sy + 4, 3, 3);
+          ctx.fillRect(sx + 4, sy + b.h - 7, 3, 3);
+          ctx.fillRect(sx + b.w - 7, sy + b.h - 7, 3, 3);
           ctx.globalAlpha = pulse;
           ctx.fillStyle = hudDark;
           ctx.font = 'bold 20px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('?', sx + b.w * 0.5, sy + b.h * 0.52);
+          ctx.fillText('?', sx + b.w * 0.5, sy + b.h * 0.54);
           ctx.globalAlpha = 1;
         } else if (b.kind === 'used') {
           ctx.fillStyle = pal.inkMuted;
-          ctx.fillRect(sx, sy, b.w, b.h);
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, b.w, b.h, 4);
+          ctx.fill();
           ctx.strokeStyle = pal.ink;
           ctx.lineWidth = 2;
           ctx.strokeRect(sx, sy, b.w, b.h);
         } else {
           ctx.fillStyle = pal.brick;
           ctx.fillRect(sx, sy, b.w, b.h);
+          ctx.fillStyle = pal.amber;
+          ctx.globalAlpha = 0.3;
+          ctx.fillRect(sx + 2, sy + 2, b.w - 4, 4);
+          ctx.globalAlpha = 1;
           ctx.strokeStyle = pal.ink;
           ctx.lineWidth = 1.8;
           ctx.strokeRect(sx, sy, b.w, b.h);
@@ -1389,37 +1530,64 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
         ctx.fill();
       }
 
-      // Player (Saintis Muda avatar)
+      // Player (Saintis Muda hero with lab goggles, scarf & coat)
       const px = w.px - camX;
       const py = w.py;
       const blink = w.invulnTimer > 0 && Math.floor(elapsed * 18) % 2 === 0;
       if (!blink) {
-        // Shield halo
         if (w.shield) {
           ctx.strokeStyle = pal.cyan;
           ctx.lineWidth = 3;
-          ctx.globalAlpha = 0.7 + 0.25 * Math.sin(elapsed * 8);
+          ctx.globalAlpha = 0.72 + 0.24 * Math.sin(elapsed * 8);
           ctx.beginPath();
           ctx.arc(px + PLAYER_W * 0.5, py + PLAYER_H * 0.5, 24, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
-        // Body overalls
+        // Fluttering scarf tail
+        const scarfWave = Math.sin(elapsed * 14) * 3;
+        ctx.fillStyle = pal.gold;
+        ctx.beginPath();
+        if (w.facing === 1) {
+          ctx.moveTo(px + 6, py + 15);
+          ctx.lineTo(px - 6, py + 16 + scarfWave);
+          ctx.lineTo(px - 4, py + 21 + scarfWave);
+          ctx.lineTo(px + 8, py + 19);
+        } else {
+          ctx.moveTo(px + PLAYER_W - 6, py + 15);
+          ctx.lineTo(px + PLAYER_W + 6, py + 16 + scarfWave);
+          ctx.lineTo(px + PLAYER_W + 4, py + 21 + scarfWave);
+          ctx.lineTo(px + PLAYER_W - 8, py + 19);
+        }
+        ctx.closePath();
+        ctx.fill();
+        // Pants / boots base
         ctx.fillStyle = pal.cyan;
-        ctx.fillRect(px + 4, py + 16, PLAYER_W - 8, 16);
-        // Coat / shirt
-        ctx.fillStyle = pal.crimson;
-        ctx.fillRect(px + 2, py + 12, PLAYER_W - 4, 10);
+        ctx.fillRect(px + 5, py + 19, PLAYER_W - 10, 12);
+        // Lab coat torso
+        ctx.fillStyle = hudLight;
+        ctx.beginPath();
+        ctx.roundRect(px + 3, py + 13, PLAYER_W - 6, 12, 3);
+        ctx.fill();
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        // Emerald collar stripe
+        ctx.fillStyle = pal.emerald;
+        ctx.fillRect(px + 5, py + 13, PLAYER_W - 10, 4);
         // Head
         ctx.fillStyle = hudLight;
-        ctx.fillRect(px + 5, py + 4, PLAYER_W - 10, 12);
-        // Cap
-        ctx.fillStyle = pal.crimson;
-        ctx.fillRect(px + 3, py, PLAYER_W - 6, 6);
-        ctx.fillRect(w.facing === 1 ? px + 14 : px, py + 3, 14, 4);
-        // Eye
+        ctx.beginPath();
+        ctx.roundRect(px + 5, py + 3, PLAYER_W - 10, 11, 3);
+        ctx.fill();
+        // Science visor cap + goggles
+        ctx.fillStyle = pal.emerald;
+        ctx.fillRect(px + 3, py, PLAYER_W - 6, 5);
+        ctx.fillRect(w.facing === 1 ? px + 14 : px, py + 2, 14, 3);
+        ctx.fillStyle = pal.cyan;
+        ctx.fillRect(w.facing === 1 ? px + 14 : px + 5, py + 5, 9, 4);
         ctx.fillStyle = hudDark;
-        ctx.fillRect(w.facing === 1 ? px + 17 : px + 8, py + 7, 3, 4);
+        ctx.fillRect(w.facing === 1 ? px + 18 : px + 7, py + 6, 3, 3);
         // Boots animation
         const stride = w.grounded ? Math.sin(w.runCycle) * 4 : 3;
         ctx.fillStyle = pal.brick;
@@ -1522,6 +1690,8 @@ export function SuperMarioSainsGame(props: GameEngineProps) {
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}

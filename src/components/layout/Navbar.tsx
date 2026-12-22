@@ -28,7 +28,7 @@ export function Navbar() {
   return (
     <div className="no-print sticky top-0 z-40 px-2.5 pt-2.5 pb-1.5 sm:px-6">
       <header
-        className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full border px-2.5 sm:px-4"
+        className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 rounded-full border px-2.5 sm:px-3.5"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -52,13 +52,13 @@ export function Navbar() {
           <span className="text-[15px] font-extrabold sm:text-lg">SainsMudah</span>
         </Link>
 
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">
+        <nav aria-label="Navigasi utama" className="hidden min-w-0 items-center gap-0.5 lg:flex">
           {NAV_LINKS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
-              className="whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-bold transition-colors xl:px-3"
+              className="whitespace-nowrap rounded-full px-2 py-1.5 text-xs font-bold transition-colors xl:px-2.5 xl:text-[13px]"
               style={({ isActive }) => ({
                 backgroundColor: isActive ? 'var(--accent-primary-soft)' : 'transparent',
                 color: isActive ? 'var(--accent-primary)' : 'var(--ink-secondary)',
@@ -74,7 +74,7 @@ export function Navbar() {
             to="/kemajuan"
             aria-label="Kad Laporan, Lencana dan Sandaran Data"
             title="Kad Laporan, Syiling & Lencana"
-            className="hidden min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors sm:flex"
+            className="hidden min-h-[36px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors sm:flex lg:hidden xl:flex"
             style={{
               backgroundColor: 'var(--bg-mint)',
               borderColor: 'var(--border-subtle)',
@@ -89,7 +89,7 @@ export function Navbar() {
               <Flame className="h-3.5 w-3.5" style={{ color: 'var(--theme-f3)' }} aria-hidden="true" />
               <span className="tabular-nums">{progress.streakDays}h</span>
             </span>
-            <span className="hidden items-center gap-1 xl:flex">
+            <span className="hidden items-center gap-1 2xl:flex">
               <Trophy className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
               <span className="tabular-nums">{progress.xp} XP</span>
             </span>
@@ -105,7 +105,7 @@ export function Navbar() {
                 : 'Paparkan istilah Inggeris (DLP). Antara muka kekal Bahasa Melayu.'
             }
             title="Antara muka kekal Bahasa Melayu. Butang ini menambah atau menyembunyikan istilah rujukan Bahasa Inggeris (DLP)."
-            className="flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-bold transition-colors sm:px-2.5"
+            className="flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-bold transition-colors xl:px-2.5"
             style={{
               backgroundColor: prefs.dlpMode ? 'var(--accent-primary-soft)' : 'var(--bg-surface)',
               borderColor: prefs.dlpMode ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -113,8 +113,8 @@ export function Navbar() {
             }}
           >
             <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">{prefs.dlpMode ? 'DLP' : 'EN'}</span>
-            <span className="hidden sm:inline">{prefs.dlpMode ? 'DLP: BM+EN' : 'Istilah EN'}</span>
+            <span className="xl:hidden">{prefs.dlpMode ? 'DLP' : 'EN'}</span>
+            <span className="hidden xl:inline">{prefs.dlpMode ? 'DLP: BM+EN' : 'Istilah EN'}</span>
           </button>
 
           <button

@@ -75,6 +75,7 @@ export function ProgressPage() {
     addProfile,
     removeProfile,
     setStudentName,
+    setSelectedForm,
     setDailyGoalTarget,
     exportBackup,
     importBackup,
@@ -100,13 +101,18 @@ export function ProgressPage() {
   const [resetPinInput, setResetPinInput] = useState('');
   const [pinStatus, setPinStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const overallReadiness = computeFormAverage(allChapters, progress.chapters);
-  const masteredCount = allChapters.filter(
+  const scopedChapters =
+    prefs.selectedForm === 'all'
+      ? allChapters
+      : allChapters.filter((ch) => ch.form === prefs.selectedForm);
+
+  const overallReadiness = computeFormAverage(scopedChapters, progress.chapters);
+  const masteredCount = scopedChapters.filter(
     (ch) => computeChapterMastery(progress.chapters[ch.id], ch) >= 82,
   ).length;
 
   const badges = evaluateBadges(progress, allChapters);
-  const report = getReportCardSummary(progress, allChapters);
+  const report = getReportCardSummary(progress, scopedChapters);
   const bestUasaPercent = progress.uasaHistory.reduce(
     (best, item) => Math.max(best, item.percent),
     0,
@@ -151,7 +157,7 @@ export function ProgressPage() {
       `Ringkasan SainsMudah (${progress.studentName})`,
       `Tingkatan: ${formLabel}`,
       `Anggaran PBD (Kendiri): TP${pbdEstimate.level} - ${pbdEstimate.label}`,
-      `Bab Dikuasai (>=82%): ${masteredCount} / ${allChapters.length}`,
+      `Bab Dikuasai (>=82%): ${masteredCount} / ${scopedChapters.length}`,
       `Bab Perlu Ulang Kaji: ${report.weakChapters.length}`,
       `Bab Belum Dimulakan: ${report.unattemptedChaptersCount}`,
       `Gred Terbaik UASA: ${report.bestUasaGrade}`,
@@ -281,6 +287,10 @@ export function ProgressPage() {
     { form: 2, label: 'Tingkatan 2', chapters: form2Chapters },
     { form: 3, label: 'Tingkatan 3', chapters: form3Chapters },
   ];
+  const visibleGroups =
+    prefs.selectedForm === 'all'
+      ? groups
+      : groups.filter((g) => g.form === prefs.selectedForm);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
@@ -527,6 +537,30 @@ export function ProgressPage() {
 
         <div className="no-print flex w-full flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
           <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <GraduationCap className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+            <span>Tingkatan Aktif:</span>
+          </span>
+          {([1, 2, 3, 'all'] as const).map((lvl) => {
+            const active = prefs.selectedForm === lvl;
+            return (
+              <button
+                key={String(lvl)}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedForm(lvl)}
+                className="rounded-full border px-3 py-1 text-xs font-extrabold transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                  color: active ? 'var(--ink-on-accent)' : 'var(--ink-secondary)',
+                }}
+              >
+                {lvl === 'all' ? 'Semua' : `Tingkatan ${lvl}`}
+              </button>
+            );
+          })}
+          <span className="mx-1 hidden h-4 w-px sm:inline-block" style={{ backgroundColor: 'var(--border-subtle)' }} aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
             <Target className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
             <span>Sasaran Harian:</span>
           </span>
@@ -593,7 +627,7 @@ export function ProgressPage() {
               TP{pbdEstimate.level}
             </div>
             <div className="tabular-nums text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
-              {report.attemptedChaptersCount} / {allChapters.length} bab dicuba
+              {report.attemptedChaptersCount} / {scopedChapters.length} bab dicuba
             </div>
           </div>
         </div>
@@ -655,7 +689,7 @@ export function ProgressPage() {
             {progress.battlesWon}
           </div>
           <p className="mt-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            Bab Skor A: {masteredCount} / {allChapters.length || 32}
+            Bab Skor A: {masteredCount} / {scopedChapters.length}
           </p>
         </div>
       </section>
@@ -868,7 +902,7 @@ export function ProgressPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-            Peta Penguasaan 32 Bab
+            Peta Penguasaan {scopedChapters.length} Bab ({formLabel})
           </h2>
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
             <span>Belum Mula (0%)</span>
@@ -879,7 +913,7 @@ export function ProgressPage() {
         </div>
 
         <div className="space-y-5">
-          {groups.map((grp) => (
+          {visibleGroups.map((grp) => (
             <div key={grp.form}>
               <h3 className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
                 {grp.label} ({grp.chapters.length} Bab)

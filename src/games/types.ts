@@ -90,6 +90,8 @@ export interface GameEngineProps {
   onComplete: (result: GameRunResult) => void;
   onExit: () => void;
   onNextLevel?: () => void;
+  onSelectLevel?: (levelNumber: number) => void;
+  levelProgress?: Record<string, { bestStars: number; completedDifficulties: GameDifficulty[] }>;
   onChangeDifficulty: (d: GameDifficulty) => void;
 }
 

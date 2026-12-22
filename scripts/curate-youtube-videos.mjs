@@ -38,102 +38,120 @@ const ACCEPT_LANGUAGE = 'ms-MY,ms;q=0.9,en;q=0.8';
 const FETCH_TIMEOUT_MS = 12000;
 const CONCURRENCY = 2;
 
-const TRUSTED_BM_CHANNELS_TOP = [
-  'etuisyen',
-  'cikgu teo',
-  'cikgu rosmaini',
-  'didiktv',
-  'cikgu hailmi',
-  'cikgu izza',
-  'cikgu taufik',
-  'cikgu romie',
-  'cikgu ayu',
-  'cikgu hasyim',
-  'cikgu kssm',
-  'mcplus',
-  'ptti',
-  'sains kssm',
-  'pandai',
-  'eduwebtv',
-  'mardhiah',
-  'akademi youtuber',
-  'cikgu zul',
-  'cikgu fizah',
-  'cikgu farhana',
-  'cikgu hana',
-  'cikgu shida',
-  'cikgu amirah',
-  'cikgu nur',
-  'anyflip',
-  'sains cikgu',
-];
+const TRUSTED_BM_CHANNELS_TOP = [];
 
-const TRUSTED_EN_CHANNELS = [
-  'fuseschool',
-  'amoeba sisters',
-  'cognito',
+const ELITE_EN_CHANNELS = [
   'kurzgesagt',
+  'amoeba sisters',
   'ted-ed',
   'ted ed',
   'crashcourse',
   'crash course',
-  'peekaboo kidz',
-  'dr. binocs',
-  'bozeman',
-  'scishow',
-  'physics girl',
+  'fuseschool',
+  'fuse school',
+  'cognito',
   'veritasium',
+  'scishow',
+  'nucleus medical media',
+  'osmosis',
+  'professor dave',
+  'bozeman',
   'freesciencelessons',
   'free science lessons',
-  'nilered',
-  "it's okay to be smart",
-  'be smart',
+  'khan academy',
   'national geographic',
   'nasa',
-  "don't memorise",
-  'infinity learn',
-  'professor dave',
-  'organic chemistry tutor',
-  'khan academy',
   'bbc earth',
   'bbc teach',
+  'bbc ideas',
+  'physics girl',
+  'minutephysics',
+  'minuteearth',
+  'smartereveryday',
+  'peekaboo kidz',
+  'dr. binocs',
+  'moomoomath',
+  "don't memorise",
+  'infinity learn',
+  'organic chemistry tutor',
+  'manocha academy',
+  'be smart',
+  "it's okay to be smart",
+  'stated clearly',
+  'asapscience',
+  'lesics',
+  'engineering mindset',
+  'jared owen',
+  'real engineering',
+  'learn bright',
   'smile and learn',
   'happy learning',
   'science abc',
-  'bright side',
-  'minuteearth',
-  'minutephysics',
-  'asapscience',
-  'stated clearly',
-  'teacher pet',
   'kayscience',
-  'gcse',
+  '2-minute classroom',
+  "teacher's pet",
+  'teacher pet',
+  'science sauce',
+  'malmesbury education',
+  'nilered',
+  'bright side',
+  'science channel',
+  'seeker',
+  'vox',
+  'pbs eons',
+  'pbs space time',
+  'sci show',
+  'francesca',
+  'cognito education',
 ];
 
+const TRUSTED_EN_CHANNELS = ELITE_EN_CHANNELS;
+
 const KNOWN_CAPTIONED_CHANNELS = [
-  'fuseschool',
-  'amoeba sisters',
-  'cognito',
   'kurzgesagt',
+  'amoeba sisters',
   'ted-ed',
   'ted ed',
   'crashcourse',
   'crash course',
+  'fuseschool',
+  'fuse school',
+  'cognito',
+  'veritasium',
+  'scishow',
+  'nucleus medical media',
+  'osmosis',
+  'professor dave',
+  'bozeman',
   'freesciencelessons',
   'free science lessons',
-  'peekaboo kidz',
-  'scishow',
-  'nasa',
-  'national geographic',
-  'etuisyen',
-  'didiktv',
   'khan academy',
-  'veritasium',
-  'be smart',
-  "it's okay to be smart",
-  'smile and learn',
+  'national geographic',
+  'nasa',
   'bbc earth',
   'bbc teach',
+  'bbc ideas',
+  'physics girl',
+  'minutephysics',
+  'minuteearth',
+  'smartereveryday',
+  'peekaboo kidz',
+  'dr. binocs',
+  'moomoomath',
+  "don't memorise",
+  'infinity learn',
+  'be smart',
+  "it's okay to be smart",
+  'stated clearly',
+  'asapscience',
+  'lesics',
+  'engineering mindset',
+  'jared owen',
+  'real engineering',
+  'smile and learn',
+  'happy learning',
+  'learn bright',
+  'kayscience',
 ];
 
 const STOPWORDS = new Set([
@@ -192,7 +210,11 @@ const REJECT_TITLE_PATTERNS = [
   /\b(prank|unboxing|reaction|full\s+movie|trailer|teaser|asmr|tiktok\s+compilation|mukbang|vlog)\b/i,
   /\b(podcast|q\s*&\s*a\s+live|livestream|live\s+stream|siaran\s+langsung)\b/i,
   /\b(sejarah\s+tingkatan|geografi\s+tingkatan|matematik\s+tingkatan|bahasa\s+melayu\s+tingkatan|akaun\s+tingkatan|ekonomi\s+tingkatan|perniagaan\s+tingkatan|pendidikan\s+islam|rbt\s+tingkatan|reka\s+bentuk\s+dan\s+teknologi)\b/i,
-  /\b(fizik\s+spm|kimia\s+spm|biologi\s+spm)\b/i,
+  /\b(cikgu|pdpr|anyflip|akademi\s*youtuber|etuisyen|tuisyen|buku\s*aktiviti|kerja\s*rumah|latihan|soalan|jawapan|ulang\s*kaji\s*tingkatan|sains\s+tingkatan|kssm|dskp)\b/i,
+];
+
+const REJECT_CHANNEL_PATTERNS = [
+  /\b(cikgu|pdpr|tuisyen|etuisyen|akademi\s*youtuber|anyflip|didiktv|eduwebtv|sk\s+|smk\s+|kssm|ptti|mcplus|guru\s+)/i,
 ];
 
 const UNPLAYABLE_EMBED_REGEX =
@@ -438,50 +460,37 @@ function extractChapters() {
   return chapters;
 }
 
-function buildFocusTip({ isBonus, chapter, lesson, language }) {
+function buildFocusTip({ isBonus, chapter, lesson }) {
   if (isBonus) {
-    if (language === 'en') {
-      return `Tonton animasi visual ini untuk membina gambaran besar ${chapter.title} (aktifkan sari kata BM/EN jika perlu).`;
-    }
-    return `Gunakan video rumusan ini untuk mengaitkan semua subtopik utama dalam Bab ${chapter.number}: ${chapter.title}.`;
+    return `Video animasi antarabangsa untuk membina gambaran besar konsep & teori dalam Bab ${chapter.number}: ${chapter.title}. Aktifkan sari kata (CC) > Auto-translate > Malay jika perlu.`;
   }
 
   const t = `${lesson.title} ${lesson.titleEn}`.toLowerCase();
   const cleanTitle = cleanText(lesson.title);
 
   if (/\b(vs|perbezaan|differences)\b/.test(t)) {
-    return `Catat jadual perbandingan ciri utama dan perbezaan yang sering disoal UASA bagi ${cleanTitle}.`;
+    return `Video konsep antarabangsa: catat jadual perbandingan ciri utama bagi ${cleanTitle}, kemudian semak kata kunci BM dalam nota KSSM.`;
   }
   if (/\b(pengiraan|formula|hukum ohm|momen daya|kalori|kos tnb|separuh hayat|kerja|kuasa)\b/.test(t)) {
-    return `Ikuti langkah pengiraan, unit SI dan gantian rumus satu demi satu bagi ${cleanTitle}.`;
+    return `Video konsep antarabangsa: fahami teori & cara gantian rumus langkah demi langkah bagi ${cleanTitle}. Aktifkan sari kata CC jika perlu.`;
   }
   if (/\b(kitar|proses|mekanisme|perubahan|transformasi|aliran|pengekstrakan|percambahan)\b/.test(t)) {
-    return `Lakar carta alir ringkas supaya mudah mengingati urutan proses dalam ${cleanTitle}.`;
+    return `Video visual antarabangsa: fokus pada urutan proses dan rajah pergerakan dalam ${cleanTitle}, kemudian padankan dengan istilah KSSM.`;
   }
   if (/\b(pengelasan|jenis|struktur|komponen|organ|barisan|kelas makanan|lapisan)\b/.test(t)) {
-    return `Fokus pada label rajah, fungsi setiap bahagian dan contoh pengelasan bagi ${cleanTitle}.`;
+    return `Video visual antarabangsa: perhatikan label struktur, fungsi setiap bahagian dan contoh pengelasan bagi ${cleanTitle}.`;
   }
   if (/\b(keselamatan|pemadam|pencemaran|geobencana|pemuliharaan|penyakit|rawatan|aplikasi)\b/.test(t)) {
-    return `Beri perhatian kepada punca, kesan dan aplikasi harian yang kerap keluar dalam soalan KBAT bagi ${cleanTitle}.`;
+    return `Video konsep antarabangsa: kaitkan punca, kesan dan aplikasi dunia sebenar bagi ${cleanTitle} untuk menguatkan jawapan KBAT.`;
   }
-  if (language === 'en') {
-    return `Sesuai untuk pelajar DLP: perhatikan istilah sains dwibahasa dan konsep visual bagi ${cleanTitle}.`;
-  }
-  return `Perhatikan definisi utama, contoh harian dan kata kunci UASA bagi ${cleanTitle}.`;
+  return `Video visual antarabangsa untuk bantu faham konsep & teori ${cleanTitle}. Aktifkan CC > Auto-translate > Malay, lalu rujuk nota KSSM.`;
 }
 
 function detectLanguage(title, channel) {
   const ch = channel.toLowerCase();
   const ti = title.toLowerCase();
-  if (/\[\s*dlp\s*\]|\bscience\s+f[1-3]\b|\bchapter\s+\d/i.test(ti) && !/\b(bab|tingkatan|dan|dalam|sifat|pengelasan|perbezaan)\b/i.test(ti)) {
-    return 'en';
-  }
-  if (BM_MARKERS_REGEX.test(ti)) return 'bm';
-  if (TRUSTED_BM_CHANNELS_TOP.some((c) => ch.includes(c)) || /\bcikgu\b|\btuisyen\b/.test(ch)) {
-    if (!/\b(explained|gcse|animation|how does|what is)\b/.test(ti)) return 'bm';
-  }
   if (TRUSTED_EN_CHANNELS.some((c) => ch.includes(c))) return 'en';
-  if (/\b(dan|yang|dalam|untuk|kepada|dengan|sebagai|ialah|boleh|apakah|bagaimana|cara)\b/.test(ti)) {
+  if (BM_MARKERS_REGEX.test(ti) && !/\b(explained|gcse|animation|how does|what is)\b/.test(ti)) {
     return 'bm';
   }
   return 'en';
@@ -495,8 +504,9 @@ function scoreCandidate(cand, task) {
   const channelLower = channelClean.toLowerCase();
 
   if (!/^[A-Za-z0-9_-]{11}$/.test(cand.videoId)) return -999;
-  if (!cand.durationSec || cand.durationSec < 60 || cand.durationSec > 2100) return -999;
+  if (!cand.durationSec || cand.durationSec < 90 || cand.durationSec > 1200) return -999;
   if (REJECT_TITLE_PATTERNS.some((re) => re.test(titleLower))) return -999;
+  if (REJECT_CHANNEL_PATTERNS.some((re) => re.test(channelLower))) return -999;
 
   // Reject wrong subject without science marker
   if (
@@ -508,61 +518,27 @@ function scoreCandidate(cand, task) {
     return -999;
   }
 
+  // Strictly prefer English international high-production educational videos
+  const lang = detectLanguage(titleClean, channelClean);
+  if (lang !== 'en') return -999;
+
   let score = 0;
 
-  // Detect explicit Form / Tingkatan mentions in title
-  const formMatches = [
-    ...titleLower.matchAll(/\b(?:tingkatan|ting\.?|form)\s*([1-5])\b/g),
-    ...titleLower.matchAll(/\b([tf])([1-5])\b/g),
-  ];
-  let hasExactForm = false;
-  let hasWrongForm = false;
-  for (const fm of formMatches) {
-    const num = Number(fm[fm.length - 1]);
-    if (num === chapter.form) hasExactForm = true;
-    else if (num >= 1 && num <= 5) {
-      // Avoid penalizing harmless 'T4' if it is e.g. 'f1' not in form context; check prefix
-      const raw = fm[0];
-      if (/^(?:tingkatan|ting|form|f|t)/i.test(raw)) {
-        if (/^[tf][1-5]$/i.test(raw) && !/\b(sains|science|kssm|bab|chapter|dlp)\b/.test(titleLower)) {
-          continue;
-        }
-        hasWrongForm = true;
-      }
-    }
-  }
-  if (hasExactForm) score += 24;
-  if (hasWrongForm && !hasExactForm) score -= 75;
+  const isEliteEn = ELITE_EN_CHANNELS.some((c) => channelLower.includes(c));
 
-  // Explicit Chapter / Bab match
-  const babMatches = [...titleLower.matchAll(/\b(?:bab|chapter)\s*(\d{1,2})\b/g)];
-  let hasExactBab = false;
-  let hasWrongBab = false;
-  for (const bm of babMatches) {
-    const bnum = Number(bm[1]);
-    if (bnum === chapter.number) hasExactBab = true;
-    else hasWrongBab = true;
-  }
-  if (hasExactBab) score += hasExactForm ? 26 : 14;
-  if (hasWrongBab && !hasExactBab) score -= 65;
+  // Strongly penalize low-view non-elite uploads (filters out low-production webcam lectures)
+  if (!isEliteEn && cand.views > 0 && cand.views < 10_000) return -999;
+  if (!isEliteEn && cand.views < 50_000) score -= 28;
 
-  // Subtopic / Chapter keyword relevance
-  const targetBm = isBonus
-    ? chapter.title
-    : `${lesson.title} ${(LESSON_QUERY_OVERRIDES[lesson.id]?.bm || '')}`;
+  // Subtopic / Chapter keyword relevance (English concept matching)
   const targetEn = isBonus
     ? `${chapter.titleEn} ${(BONUS_QUERY_OVERRIDES[chapter.id] || '').replace(/\b(animation|OR|Kurzgesagt|TED-Ed|FuseSchool|Cognito|Amoeba|Sisters|CrashCourse|Peekaboo|Kidz|NASA|National|Geographic|Veritasium)\b/gi, '')}`
     : `${lesson.titleEn} ${(LESSON_QUERY_OVERRIDES[lesson.id]?.en || '')}`;
 
-  const bmWords = [...new Set(normalizeWords(targetBm))];
   const enWords = [...new Set(normalizeWords(targetEn))];
-  const chWords = [...new Set(normalizeWords(`${chapter.title} ${chapter.titleEn}`))];
+  const chWords = [...new Set(normalizeWords(chapter.titleEn))];
 
   let topicHits = 0;
-  for (const w of bmWords) {
-    if (w.length < 3) continue;
-    if (titleLower.includes(w)) topicHits++;
-  }
   for (const w of enWords) {
     if (w.length < 3) continue;
     if (titleLower.includes(w)) topicHits++;
@@ -573,69 +549,42 @@ function scoreCandidate(cand, task) {
     if (titleLower.includes(w)) chHits++;
   }
 
-  // Must have at least minimal relevance!
   if (isBonus) {
-    if (topicHits === 0 && chHits === 0 && !(hasExactForm && hasExactBab)) return -999;
+    if (topicHits === 0 && chHits === 0) return -999;
   } else {
-    if (topicHits === 0 && !(hasExactForm && hasExactBab)) return -999;
+    if (topicHits === 0) return -999;
   }
 
-  score += Math.min(48, topicHits * 10);
-  score += Math.min(18, chHits * 4);
+  score += Math.min(54, topicHits * 12);
+  score += Math.min(18, chHits * 5);
 
   // Special short important acronyms
-  for (const acr of ['ph', 'si', 'ac', 'dc', 'abo', 'cme', 'au', 'tnb']) {
-    const targetText = `${bmWords.join(' ')} ${enWords.join(' ')}`;
+  for (const acr of ['ph', 'si', 'ac', 'dc', 'abo', 'cme', 'au']) {
+    const targetText = enWords.join(' ');
     if (new RegExp(`\\b${acr}\\b`).test(targetText) && new RegExp(`\\b${acr}\\b`).test(titleLower)) {
       score += 12;
     }
   }
 
-  // KSSM / DLP / Sains keyword bonus
-  if (/\bkssm\b/.test(titleLower)) score += 9;
-  if (/\bdlp\b/.test(titleLower)) score += 5;
-  if (/\b(sains|science)\b/.test(titleLower)) score += 5;
-
-  // Avoid quiz/exercise-only/answer-key videos when teaching videos exist
-  if (/\b(soalan|jawapan|latihan|buku aktiviti|buku kerja|quiz|exam paper|past year|perbincangan soalan|kerja rumah|modul)\b/.test(titleLower)) {
+  // Avoid quiz/exercise-only/answer-key/lecture-recording videos
+  if (/\b(quiz|exam paper|past year|worksheet|homework|revision livestream|full course|1 hour|part \d)\b/.test(titleLower)) {
+    score -= 24;
+  }
+  if (/\b(class \d+|cbse|ncert|icse|neet|jee|class 10|class 11|class 12|chapter \d+ one shot)\b/.test(titleLower)) {
     score -= 22;
   }
-  if (/\b(pt3\s*20\d\d|uasa\s*20\d\d\s*set|kertas\s+soalan)\b/.test(titleLower)) {
-    score -= 18;
-  }
 
-  // Trusted channels
-  const isTrustedBmTop = TRUSTED_BM_CHANNELS_TOP.some((c) => channelLower.includes(c));
-  const isTrustedEn = TRUSTED_EN_CHANNELS.some((c) => channelLower.includes(c));
-  const isCikgu = /\b(cikgu|tuisyen|sains|akademi|edu)\b/.test(channelLower);
+  if (isEliteEn) score += 48;
+  if (cand.hasCaptions) score += 16;
+  if (/\b(animation|animated|explained|visual|how it works|how does|what is|gcse)\b/.test(titleLower)) score += 12;
 
-  if (isBonus) {
-    if (isTrustedEn) score += 38;
-    else if (isTrustedBmTop) score += 20;
-    else if (isCikgu) score += 8;
-    const lang = detectLanguage(titleClean, channelClean);
-    if (lang === 'en') score += 12;
-    if (cand.hasCaptions) score += 14;
-    if (/\b(animasi|animation|animated|explained|visual|how)\b/.test(titleLower)) score += 10;
-    if (cand.durationSec >= 120 && cand.durationSec <= 900) score += 14;
-    else if (cand.durationSec > 1200) score -= 8;
-  } else {
-    if (isTrustedBmTop) score += 24;
-    else if (isTrustedEn) score += 26;
-    else if (isCikgu) score += 10;
-    if (cand.hasCaptions) score += 10;
-    // Encourage visual EN channels to shine when BM hits aren't exact top educators
-    if (/\b(animasi|animation|animated|explained|visual)\b/.test(titleLower)) score += 6;
-    // Slight preference for BM KSSM exact matches when available
-    if (hasExactForm && hasExactBab) score += 10;
-    if (cand.durationSec >= 120 && cand.durationSec <= 1320) score += 12;
-    else if (cand.durationSec > 1500) score -= 6;
-    else if (cand.durationSec < 90) score -= 8;
-  }
+  // Sweet-spot studio explainer length: 2 to 12 minutes
+  if (cand.durationSec >= 120 && cand.durationSec <= 720) score += 16;
+  else if (cand.durationSec > 900) score -= 8;
 
-  // Log-scaled view count bonus
+  // Log-scaled view count bonus (quality/legitimacy signal)
   if (cand.views > 0) {
-    score += Math.min(14, Math.log10(Math.max(1, cand.views)) * 2.2);
+    score += Math.min(20, Math.log10(Math.max(1, cand.views)) * 3.2);
   }
 
   return score;
@@ -898,19 +847,19 @@ function buildQueries(task) {
       `${chapter.titleEn} animation Kurzgesagt OR TED-Ed OR FuseSchool OR Cognito OR Amoeba Sisters`;
     return [
       bonusEn,
-      `${chapter.titleEn} science explained animation`,
-      `Sains Tingkatan ${chapter.form} Bab ${chapter.number} ${chapter.title} rumusan lengkap`,
+      `${chapter.titleEn} explained CrashCourse OR Veritasium OR SciShow OR National Geographic`,
+      `${chapter.titleEn} science animation how it works`,
+      `${chapter.titleEn} GCSE science`,
     ];
   }
 
   const ov = LESSON_QUERY_OVERRIDES[lesson.id];
-  const bmCore = ov?.bm || lesson.title.replace(/[()&->/:]/g, ' ');
   const enCore = ov?.en || lesson.titleEn.replace(/[()&->/:]/g, ' ');
   return [
-    `Sains Tingkatan ${chapter.form} Bab ${chapter.number} ${bmCore} KSSM`,
-    `Sains Tingkatan ${chapter.form} ${bmCore}`,
-    `${enCore} science FuseSchool OR Cognito OR Amoeba Sisters OR TED-Ed`,
-    `${enCore} explained`,
+    `${enCore} animation OR explained FuseSchool OR Cognito OR Amoeba Sisters OR TED-Ed`,
+    `${enCore} science CrashCourse OR Kurzgesagt OR Bozeman OR SciShow`,
+    `${enCore} GCSE OR middle school science`,
+    `${enCore} how it works visual`,
   ];
 }
 
@@ -1074,11 +1023,11 @@ async function curateTask(task, usedVideoIds) {
     const ranked = [...candidateMap.values()].sort((a, b) => b.score - a.score);
     // Stop querying early only if we already have an elite exact match;
     // otherwise also compare against acclaimed captioned EN visual channels!
-    const threshold = task.isBonus ? 105 : 125;
+    const threshold = task.isBonus ? 118 : 132;
     if (ranked.length >= 2 && ranked[0].score >= threshold) {
       break;
     }
-    if (qi === 2 && ranked.length >= 3 && ranked[0].score >= 70) {
+    if (qi === 2 && ranked.length >= 3 && ranked[0].score >= 85) {
       break;
     }
   }
@@ -1098,11 +1047,7 @@ async function curateTask(task, usedVideoIds) {
     usedVideoIds.add(cand.videoId);
 
     const language = detectLanguage(cand.title, cand.channel);
-    const category = task.isBonus
-      ? language === 'en'
-        ? 'visual-animasi'
-        : 'rumusan-bab'
-      : 'subtopik-kssm';
+    const category = task.isBonus ? 'visual-animasi' : 'subtopik-kssm';
 
     const record = {
       id: task.id,

@@ -140,6 +140,14 @@ describe('Curated YouTube Videos Verification Suite', () => {
       }
     }
 
+    const badChannels = ALL_YOUTUBE_VIDEOS.filter((v) =>
+      /\b(cikgu|pdpr|anyflip|tuisyen|etuisyen|akademi\s*youtuber)\b/i.test(v.channel),
+    );
+    expect(
+      badChannels.map((v) => `${v.id}:${v.channel}`),
+      'Low-production local teacher channels should be replaced by international concept explainers',
+    ).toEqual([]);
+
     const playerSrc = readProjectFile('src/components/learning/YouTubeVideoPlayer.tsx');
     expect(playerSrc).toContain('youtube-nocookie.com/embed/');
     expect(playerSrc).toContain('cc_load_policy=');

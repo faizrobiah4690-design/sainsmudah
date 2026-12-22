@@ -15,7 +15,7 @@ import { allChapters } from '../data';
 import { ALL_YOUTUBE_VIDEOS, type CuratedYouTubeVideo } from '../data/youtubeVideos';
 import type { FormLevel } from '../types/science';
 
-type VideoFilter = 'all' | 'bm' | 'en' | 'cc';
+type VideoFilter = 'all' | 'subtopik' | 'visual' | 'cc';
 
 const PAGE_SIZE = 18;
 
@@ -28,9 +28,9 @@ const FORM_CHOICES: Array<{ value: FormLevel | 'all'; label: string }> = [
 
 const FILTER_CHIPS: Array<{ value: VideoFilter; label: string }> = [
   { value: 'all', label: 'Semua' },
-  { value: 'bm', label: 'BM KSSM' },
-  { value: 'en', label: 'Antarabangsa EN' },
-  { value: 'cc', label: 'Ada Sari Kata CC' },
+  { value: 'subtopik', label: 'Konsep Subtopik' },
+  { value: 'visual', label: 'Visual Mendalam Bab' },
+  { value: 'cc', label: 'Sari Kata CC' },
 ];
 
 export function VideosHubPage() {
@@ -59,8 +59,8 @@ export function VideosHubPage() {
       if (prefs.selectedForm !== 'all' && video.form !== prefs.selectedForm) {
         return false;
       }
-      if (filterMode === 'bm' && video.language !== 'bm') return false;
-      if (filterMode === 'en' && video.language !== 'en') return false;
+      if (filterMode === 'subtopik' && video.category !== 'subtopik-kssm') return false;
+      if (filterMode === 'visual' && video.category !== 'visual-animasi') return false;
       if (filterMode === 'cc' && !video.hasCaptions) return false;
 
       if (!q) return true;
@@ -122,11 +122,12 @@ export function VideosHubPage() {
               className="text-2xl font-extrabold sm:text-3xl"
               style={{ color: 'var(--ink-primary)' }}
             >
-              {ALL_YOUTUBE_VIDEOS.length} Video YouTube Disahkan Mengikut Bab
+              {ALL_YOUTUBE_VIDEOS.length} Video Visual Konsep &amp; Teori Sains
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Tonton penerangan guru BM KSSM dan animasi visual antarabangsa tanpa gangguan. Hanya
-              satu pemain dimuatkan pada satu masa supaya telefon dan komputer kekal laju.
+              Video visual &amp; animasi antarabangsa berkualiti tinggi untuk membantu pelajar memahami
+              konsep dan teori sains bagi setiap bab &amp; subtopik KSSM. Semua video menyokong sari kata
+              (CC) &amp; Auto-Terjemah Bahasa Melayu; gunakan bersama nota KSSM untuk kata kunci peperiksaan.
             </p>
           </div>
 
@@ -381,7 +382,7 @@ export function VideosHubPage() {
                             color: 'rgba(255, 255, 255, 0.98)',
                           }}
                         >
-                          {isEnglish ? 'Antarabangsa EN' : 'BM KSSM'}
+                          {isEnglish ? 'Visual Konsep · EN' : 'BM KSSM'}
                         </span>
                         {video.hasCaptions && (
                           <span

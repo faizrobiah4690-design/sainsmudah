@@ -165,7 +165,7 @@ interface DefenseState {
   gatePendingForWave: boolean;
 }
 
-function buildLevelMap(levelNumber: number): { path: Point[]; pads: BuildPad[] } {
+export function buildLevelMap(levelNumber: number): { path: Point[]; pads: BuildPad[] } {
   // 11 distinct deterministic winding maps across 800x480
   const preset = (levelNumber - 1) % 4;
   const yShift = ((levelNumber * 17) % 30) - 15;
@@ -269,7 +269,7 @@ function createInitialState(
     wave: 1,
     totalWaves: 3,
     toSpawn: 6 + Math.floor(levelNumber * 0.6),
-    spawnTimer: 0.7,
+    spawnTimer: 4.5,
     nextEnemyId: 1,
     bioEnergy: startEnergy,
     damageBoost: 1,
@@ -291,13 +291,14 @@ function createInitialState(
 }
 
 export function ImunKubuGame(props: GameEngineProps) {
-  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onChangeDifficulty } =
+  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onSelectLevel, levelProgress, onChangeDifficulty } =
     props;
   const diff = DIFFICULTY_CONFIGS[difficulty];
   const poolRef = useRef<ParticlePool>(new ParticlePool(48));
   const questionsRef = useRef<ScienceGateQuestion[]>([]);
   const gateCursorRef = useRef(0);
   const completedRef = useRef(false);
+  const hoverPadRef = useRef<number | null>(null);
 
   const stateRef = useRef<DefenseState>(
     createInitialState(level.levelNumber, diff.lives, difficulty),
@@ -805,9 +806,11 @@ export function ImunKubuGame(props: GameEngineProps) {
       }
 
       // Build pads & placed towers
+      const hoverIdx = hoverPadRef.current;
       for (let i = 0; i < st.pads.length; i += 1) {
         const pad = st.pads[i];
         const isSel = st.selectedPadIdx === i;
+        const isHover = hoverIdx === i;
 
         if (pad.tower) {
           const spec = TOWER_SPECS[pad.tower.kind];
@@ -819,8 +822,8 @@ export function ImunKubuGame(props: GameEngineProps) {
                 : spec.colorKey === 'violet'
                   ? pal.violet
                   : pal.gold;
-          // Range ring if selected
-          if (isSel) {
+          // Range ring if selected or hovered
+          if (isSel || isHover) {
             ctx.strokeStyle = tColor;
             ctx.globalAlpha = 0.35;
             ctx.lineWidth = 2;
@@ -864,23 +867,59 @@ export function ImunKubuGame(props: GameEngineProps) {
             ctx.fill();
           }
         } else {
+          if (isHover) {
+            const spec = TOWER_SPECS[selectedTower];
+            ctx.strokeStyle = pal.accentPrimary;
+            ctx.globalAlpha = 0.32;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(pad.x, pad.y, spec.range, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
           ctx.fillStyle = pal.bgSurface;
-          ctx.globalAlpha = 0.78;
+          ctx.globalAlpha = isHover ? 0.96 : 0.78;
           ctx.beginPath();
           ctx.arc(pad.x, pad.y, 19, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = isSel ? pal.accentPrimary : pal.inkMuted;
+          ctx.strokeStyle = isSel || isHover ? pal.accentPrimary : pal.inkMuted;
           ctx.setLineDash([4, 4]);
-          ctx.lineWidth = 2;
+          ctx.lineWidth = isHover ? 2.5 : 2;
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.fillStyle = pal.inkMuted;
+          ctx.fillStyle = isHover ? pal.accentPrimary : pal.inkMuted;
           ctx.font = 'bold 18px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('+', pad.x, pad.y + 1);
         }
+      }
+
+      // Pulsing Bio-Heart base at path exit
+      const exitPt = st.path[st.path.length - 1];
+      if (exitPt) {
+        const hx = Math.min(width - 20, exitPt.x - 16);
+        const hy = exitPt.y;
+        const pulse = 18 + Math.sin(elapsed * 5) * 2.5;
+        ctx.fillStyle = pal.crimson;
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.arc(hx, hy, pulse + 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.crimson;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = hudLight;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = hudLight;
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('TERAS', hx, hy + 0.5);
       }
 
       // Enemies (Pathogens)
@@ -962,7 +1001,7 @@ export function ImunKubuGame(props: GameEngineProps) {
         ctx.globalAlpha = 1;
       }
     },
-    [level.biomeKey],
+    [level.biomeKey, selectedTower],
   );
 
   const { canvasRef } = useGameCanvas({
@@ -989,6 +1028,8 @@ export function ImunKubuGame(props: GameEngineProps) {
       onExit={onExit}
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
+      onSelectLevel={onSelectLevel}
+      levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}
@@ -1043,6 +1084,22 @@ export function ImunKubuGame(props: GameEngineProps) {
           })}
           <button
             type="button"
+            onClick={() => {
+              stateRef.current.spawnTimer = 0;
+              stateRef.current.bannerText = 'Gelombang bermula!';
+              stateRef.current.bannerTimer = 1.6;
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold cursor-pointer"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--accent-primary)',
+              border: '1px solid var(--accent-primary)',
+            }}
+          >
+            <span>Mula Segera</span>
+          </button>
+          <button
+            type="button"
             disabled={pulseCd > 0}
             onClick={triggerImmunePulse}
             className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-45"
@@ -1063,6 +1120,16 @@ export function ImunKubuGame(props: GameEngineProps) {
         width={GAME_WIDTH}
         height={GAME_HEIGHT}
         onPointerDown={handleCanvasPointer}
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const mx = (e.clientX - rect.left) * (GAME_WIDTH / rect.width);
+          const my = (e.clientY - rect.top) * (GAME_HEIGHT / rect.height);
+          const idx = stateRef.current.pads.findIndex((p) => Math.hypot(p.x - mx, p.y - my) <= 28);
+          hoverPadRef.current = idx === -1 ? null : idx;
+        }}
+        onPointerLeave={() => {
+          hoverPadRef.current = null;
+        }}
         className="block h-auto w-full cursor-pointer touch-none select-none"
         aria-label={`Kanvas ${game.title}`}
       />

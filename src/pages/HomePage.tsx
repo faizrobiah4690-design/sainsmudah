@@ -72,8 +72,8 @@ const STUDENT_FEATURES = [
     soft: 'var(--accent-primary-soft)',
   },
   {
-    title: 'Video YouTube Mengikut Subtopik',
-    desc: `${ALL_YOUTUBE_VIDEOS.length} video pilihan BM KSSM dan animasi visual antarabangsa dengan sari kata CC serta mod jimat RAM.`,
+    title: 'Video Visual Konsep & Teori',
+    desc: `${ALL_YOUTUBE_VIDEOS.length} video animasi & visual antarabangsa berkualiti tinggi untuk memahami konsep dan teori sains (sari kata CC & Auto-Terjemah BM).`,
     to: '/video',
     cta: `Tonton ${ALL_YOUTUBE_VIDEOS.length} Video`,
     icon: PlayCircle,
@@ -82,7 +82,7 @@ const STUDENT_FEATURES = [
   },
   {
     title: 'Arked 7 Permainan Sains (77 Level)',
-    desc: 'Main Super Sains Bros, Blaster, Pertahanan Imun, Prisma Laser, Alkimia, Pelari Kuantum & Orbit.',
+    desc: 'Main Kembara Saintis, Blaster, Pertahanan Imun, Prisma Laser, Alkimia, Pelari Kuantum & Orbit.',
     to: '/permainan',
     cta: 'Main Permainan Arked',
     icon: Gamepad2,
@@ -220,7 +220,7 @@ export function HomePage() {
                   );
                 })}
               </div>
-              {prefs.selectedForm === 'all' && (
+              {prefs.selectedForm === 'all' ? (
                 <p
                   className="mt-2.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
                   style={{
@@ -230,6 +230,17 @@ export function HomePage() {
                   }}
                 >
                   Tip: Pilih Tingkatan 1, 2, atau 3 supaya setiap bahagian ditapis mengikut tahap pelajar.
+                </p>
+              ) : (
+                <p
+                  className="mt-2.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--accent-forest)',
+                  }}
+                >
+                  Tingkatan {prefs.selectedForm} aktif sebagai asal untuk Kurikulum, Video, Permainan, Diagnostik, Cabaran &amp; UASA.
                 </p>
               )}
             </div>
