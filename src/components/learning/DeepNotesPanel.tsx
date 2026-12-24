@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   Award,
   BookOpenCheck,
   Calculator,
@@ -11,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { ChapterDeepNotes } from '../../types/science';
+import { ReadAloudButton } from './ReadAloudButton';
 
 type NoteTabId = 'sections' | 'table' | 'experiment' | 'example' | 'faq';
 
@@ -111,18 +113,25 @@ export function DeepNotesPanel({ notes, chapterTitle, dlpMode }: DeepNotesPanelP
                 borderColor: 'var(--border-subtle)',
               }}
             >
-              <div>
-                <div className="text-xs font-extrabold" style={{ color: 'var(--accent-primary)' }}>
-                  Topik {idx + 1}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+                    Topik {idx + 1}
+                  </div>
+                  <h3 className="mt-0.5 text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                    {sec.title}
+                  </h3>
+                  {dlpMode && (
+                    <p className="text-xs italic" style={{ color: 'var(--ink-muted)' }}>
+                      {sec.titleEn}
+                    </p>
+                  )}
                 </div>
-                <h3 className="mt-0.5 text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                  {sec.title}
-                </h3>
-                {dlpMode && (
-                  <p className="text-xs italic" style={{ color: 'var(--ink-muted)' }}>
-                    {sec.titleEn}
-                  </p>
-                )}
+                <ReadAloudButton
+                  text={`${sec.title}. ${sec.explanation}. ${sec.keyPoints.join('. ')}. Contoh harian: ${sec.realLifeExample}`}
+                  label="Dengar Nota"
+                  compact
+                />
               </div>
 
               <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
@@ -244,6 +253,26 @@ export function DeepNotesPanel({ notes, chapterTitle, dlpMode }: DeepNotesPanelP
             </div>
           </div>
 
+          <div
+            className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border p-3 text-xs font-extrabold"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <span className="rounded-full px-3 py-1" style={{ backgroundColor: 'var(--theme-f1-soft)', color: 'var(--theme-f1)' }}>
+              UBAH (PM)
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+            <span className="rounded-full px-3 py-1" style={{ backgroundColor: 'var(--theme-f2-soft)', color: 'var(--theme-f2)' }}>
+              UKUR (PB)
+            </span>
+            <span className="px-1 font-bold" style={{ color: 'var(--ink-muted)' }}>|</span>
+            <span className="rounded-full px-3 py-1" style={{ backgroundColor: 'var(--theme-f3-soft)', color: 'var(--theme-f3)' }}>
+              KEKAL SAMA (PD)
+            </span>
+          </div>
+
           <div className="grid gap-3 md:grid-cols-3">
             <div
               className="rounded-xl border p-3 text-xs"
@@ -307,9 +336,16 @@ export function DeepNotesPanel({ notes, chapterTitle, dlpMode }: DeepNotesPanelP
             borderColor: 'var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
-            <Award className="h-4 w-4" aria-hidden="true" />
-            <span>{notes.workedExample.title}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+              <Award className="h-4 w-4" aria-hidden="true" />
+              <span>{notes.workedExample.title}</span>
+            </div>
+            <ReadAloudButton
+              text={`${notes.workedExample.title}. Soalan: ${notes.workedExample.question}. Langkah penyelesaian: ${notes.workedExample.steps.join('. ')}. Jawapan akhir: ${notes.workedExample.finalAnswer}.`}
+              label="Dengar Penyelesaian"
+              compact
+            />
           </div>
 
           <div

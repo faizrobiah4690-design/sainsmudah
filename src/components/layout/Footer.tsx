@@ -1,8 +1,8 @@
 import { Atom, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../../data';
-import { ALL_YOUTUBE_VIDEOS } from '../../data/youtubeVideos';
-import { LAB_METADATA } from '../labs/LabRegistry';
+import { YOUTUBE_VIDEO_COUNT } from '../../data/youtubeStats';
+import { LAB_METADATA } from '../labs/labMetadata';
 
 export function Footer() {
   const labCount = Object.keys(LAB_METADATA).length;
@@ -75,7 +75,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/video" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
-                  Perpustakaan Video YouTube ({ALL_YOUTUBE_VIDEOS.length} Video)
+                  Perpustakaan Video YouTube ({YOUTUBE_VIDEO_COUNT} Video)
                 </Link>
               </li>
             </ul>

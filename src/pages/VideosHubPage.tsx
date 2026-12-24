@@ -12,10 +12,12 @@ import { Link } from 'react-router-dom';
 import { YouTubeVideoPlayer } from '../components/learning/YouTubeVideoPlayer';
 import { useApp } from '../context/AppContext';
 import { allChapters } from '../data';
-import { ALL_YOUTUBE_VIDEOS, type CuratedYouTubeVideo } from '../data/youtubeVideos';
+import { ALL_YOUTUBE_VIDEOS, type CuratedYouTubeVideo, type VideoLanguage } from '../data/youtubeVideos';
+import { YOUTUBE_BM_COUNT, YOUTUBE_EN_COUNT } from '../data/youtubeStats';
 import type { FormLevel } from '../types/science';
 
-type VideoFilter = 'all' | 'subtopik' | 'visual' | 'cc';
+type VideoFilter = 'all' | 'subtopik' | 'rumusan' | 'visual' | 'cc';
+type LanguageFilter = 'all' | VideoLanguage;
 
 const PAGE_SIZE = 18;
 
@@ -26,10 +28,17 @@ const FORM_CHOICES: Array<{ value: FormLevel | 'all'; label: string }> = [
   { value: 3, label: 'Tingkatan 3' },
 ];
 
+const LANGUAGE_CHOICES: Array<{ value: LanguageFilter; label: string }> = [
+  { value: 'all', label: `Semua Bahasa (${ALL_YOUTUBE_VIDEOS.length})` },
+  { value: 'bm', label: `Bahasa Malaysia (${YOUTUBE_BM_COUNT})` },
+  { value: 'en', label: `Bahasa Inggeris (${YOUTUBE_EN_COUNT})` },
+];
+
 const FILTER_CHIPS: Array<{ value: VideoFilter; label: string }> = [
   { value: 'all', label: 'Semua' },
   { value: 'subtopik', label: 'Konsep Subtopik' },
-  { value: 'visual', label: 'Visual Mendalam Bab' },
+  { value: 'rumusan', label: 'Rumusan Bab (BM)' },
+  { value: 'visual', label: 'Visual Animasi (EN)' },
   { value: 'cc', label: 'Sari Kata CC' },
 ];
 
@@ -37,6 +46,7 @@ export function VideosHubPage() {
   const { prefs, setSelectedForm } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<VideoFilter>('all');
+  const [langFilter, setLangFilter] = useState<LanguageFilter>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const theaterRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +61,7 @@ export function VideosHubPage() {
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [prefs.selectedForm, searchQuery, filterMode]);
+  }, [prefs.selectedForm, searchQuery, filterMode, langFilter]);
 
   const filteredVideos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -59,7 +69,9 @@ export function VideosHubPage() {
       if (prefs.selectedForm !== 'all' && video.form !== prefs.selectedForm) {
         return false;
       }
+      if (langFilter !== 'all' && video.language !== langFilter) return false;
       if (filterMode === 'subtopik' && video.category !== 'subtopik-kssm') return false;
+      if (filterMode === 'rumusan' && video.category !== 'rumusan-bab') return false;
       if (filterMode === 'visual' && video.category !== 'visual-animasi') return false;
       if (filterMode === 'cc' && !video.hasCaptions) return false;
 
@@ -72,7 +84,7 @@ export function VideosHubPage() {
         video.focusTip.toLowerCase().includes(q)
       );
     });
-  }, [prefs.selectedForm, filterMode, searchQuery, chapterTitleMap]);
+  }, [prefs.selectedForm, langFilter, filterMode, searchQuery, chapterTitleMap]);
 
   const activeVideo: CuratedYouTubeVideo | undefined = useMemo(
     () => (activeVideoId ? ALL_YOUTUBE_VIDEOS.find((v) => v.id === activeVideoId) : undefined),
@@ -92,6 +104,7 @@ export function VideosHubPage() {
   const resetFilters = () => {
     setSearchQuery('');
     setFilterMode('all');
+    setLangFilter('all');
     setSelectedForm('all');
   };
 
@@ -122,12 +135,10 @@ export function VideosHubPage() {
               className="text-2xl font-extrabold sm:text-3xl"
               style={{ color: 'var(--ink-primary)' }}
             >
-              {ALL_YOUTUBE_VIDEOS.length} Video Visual Konsep &amp; Teori Sains
+              {ALL_YOUTUBE_VIDEOS.length} Video Sains Dwi-Bahasa (BM + EN)
             </h1>
             <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Video visual &amp; animasi antarabangsa berkualiti tinggi untuk membantu pelajar memahami
-              konsep dan teori sains bagi setiap bab &amp; subtopik KSSM. Semua video menyokong sari kata
-              (CC) &amp; Auto-Terjemah Bahasa Melayu; gunakan bersama nota KSSM untuk kata kunci peperiksaan.
+              <strong>{YOUTUBE_BM_COUNT} video penerangan Bahasa Malaysia (KSSM)</strong> dipadankan sebelah-menyebelah bersama <strong>{YOUTUBE_EN_COUNT} video animasi visual Bahasa Inggeris</strong> untuk semua 32 bab dan 96 subtopik. Pelajar lemah boleh mula dengan penerangan Bahasa Malaysia terlebih dahulu!
             </p>
           </div>
 
@@ -272,6 +283,40 @@ export function VideosHubPage() {
           >
             Menunjukkan {displayedVideos.length} daripada {filteredVideos.length} video
           </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Tapis bahasa video">
+          {LANGUAGE_CHOICES.map((opt) => {
+            const active = langFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLangFilter(opt.value)}
+                className="min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active
+                    ? opt.value === 'bm'
+                      ? 'var(--success)'
+                      : opt.value === 'en'
+                        ? 'var(--theme-f2)'
+                        : 'var(--accent-primary)'
+                    : 'var(--bg-canvas)',
+                  borderColor: active
+                    ? opt.value === 'bm'
+                      ? 'var(--success)'
+                      : opt.value === 'en'
+                        ? 'var(--theme-f2)'
+                        : 'var(--accent-primary)'
+                    : 'var(--border-subtle)',
+                  color: active ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap gap-2">

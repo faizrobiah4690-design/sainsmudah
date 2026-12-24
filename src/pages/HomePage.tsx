@@ -22,12 +22,12 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LAB_METADATA } from '../components/labs/LabRegistry';
+import { LAB_METADATA } from '../components/labs/labMetadata';
 import { SainsBotAvatar } from '../components/learning/SainsBotDrawer';
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters, getChapterById } from '../data';
 import { FEATURED_HOME_BROLL_IDS, getChapterMedia } from '../data/chapterMedia';
-import { ALL_YOUTUBE_VIDEOS } from '../data/youtubeVideos';
+import { YOUTUBE_VIDEO_COUNT } from '../data/youtubeStats';
 import { computeFormAverage } from '../lib/mastery';
 import type { FormLevel } from '../types/science';
 
@@ -72,10 +72,10 @@ const STUDENT_FEATURES = [
     soft: 'var(--accent-primary-soft)',
   },
   {
-    title: 'Video Visual Konsep & Teori',
-    desc: `${ALL_YOUTUBE_VIDEOS.length} video animasi & visual antarabangsa berkualiti tinggi untuk memahami konsep dan teori sains (sari kata CC & Auto-Terjemah BM).`,
+    title: 'Video Dwi-Bahasa (BM + EN)',
+    desc: `${YOUTUBE_VIDEO_COUNT} video disahkan (128 Bahasa Malaysia + 128 Animasi Visual Bahasa Inggeris) sebelah-menyebelah untuk semua 32 bab & 96 subtopik KSSM.`,
     to: '/video',
-    cta: `Tonton ${ALL_YOUTUBE_VIDEOS.length} Video`,
+    cta: `Tonton ${YOUTUBE_VIDEO_COUNT} Video`,
     icon: PlayCircle,
     accent: 'var(--theme-f3)',
     soft: 'var(--theme-f3-soft)',

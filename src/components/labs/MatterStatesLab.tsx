@@ -65,12 +65,14 @@ export function MatterStatesLab({ dlpMode = false, onComplete }: MatterStatesLab
 
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let rafId = 0;
+    let lastTime = 0;
     let tick = 0;
 
-    const drawFrame = () => {
+    const drawFrame = (dt: number) => {
       const t = tempRef.current;
       const currentState = getStateFromTemp(t);
-      tick += 0.08;
+      const stepScale = dt * 60;
+      tick += 0.08 * stepScale;
 
       ctx.clearRect(0, 0, width, height);
 
@@ -92,9 +94,9 @@ export function MatterStatesLab({ dlpMode = false, onComplete }: MatterStatesLab
           p.x = p.baseX + Math.sin(tick * 2.5 + i) * vibAmp;
           p.y = p.baseY + Math.cos(tick * 3.1 + i * 1.7) * vibAmp;
         } else if (currentState === 'cecair') {
-          const speedScale = 0.7 + (t / 100) * 1.4;
+          const speedScale = (0.7 + (t / 100) * 1.4) * stepScale;
           p.x += p.vx * speedScale;
-          p.y += p.vy * speedScale + 0.08; // gentle gravity keeping liquid below mid-height
+          p.y += p.vy * speedScale + 0.08 * stepScale; // gentle gravity keeping liquid below mid-height
 
           if (p.x < radius + 8) {
             p.x = radius + 8;
@@ -114,7 +116,7 @@ export function MatterStatesLab({ dlpMode = false, onComplete }: MatterStatesLab
           }
         } else {
           // Gas: fast movement filling entire container
-          const speedScale = 1.6 + ((t - 100) / 40) * 1.8;
+          const speedScale = (1.6 + ((t - 100) / 40) * 1.8) * stepScale;
           p.x += p.vx * speedScale;
           p.y += p.vy * speedScale;
 
@@ -150,14 +152,17 @@ export function MatterStatesLab({ dlpMode = false, onComplete }: MatterStatesLab
       }
     };
 
-    const animate = () => {
-      drawFrame();
+    const animate = (now: number) => {
+      if (lastTime === 0) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      drawFrame(dt);
       if (!reducedMotionQuery.matches) {
         rafId = window.requestAnimationFrame(animate);
       }
     };
 
-    drawFrame();
+    drawFrame(0);
     if (!reducedMotionQuery.matches) {
       rafId = window.requestAnimationFrame(animate);
     }

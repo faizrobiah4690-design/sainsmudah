@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, Eye, Lightbulb } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Lightbulb, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { DiagramNode, VisualDiagramSpec } from '../../types/science';
+import { ReadAloudButton } from './ReadAloudButton';
 
 interface ConceptVisualizerProps {
   diagram: VisualDiagramSpec;
@@ -33,12 +34,42 @@ function truncateLabel(text: string, maxLen: number): string {
   return `${text.slice(0, maxLen - 1).trimEnd()}...`;
 }
 
+function wrapSvgLabel(text: string, maxCharsPerLine: number, maxLines = 2): string[] {
+  const words = text.trim().split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxCharsPerLine) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      if (lines.length === maxLines - 1) {
+        current = word.length > maxCharsPerLine ? `${word.slice(0, maxCharsPerLine - 1)}...` : word;
+      } else {
+        current = word;
+      }
+    }
+    if (lines.length >= maxLines) break;
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(
+      current.length > maxCharsPerLine + 2
+        ? `${current.slice(0, maxCharsPerLine - 1)}...`
+        : current,
+    );
+  }
+  return lines.length > 0 ? lines : [truncateLabel(text, maxCharsPerLine)];
+}
+
 export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) {
   const nodes = diagram.nodes ?? [];
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [visitedIndices, setVisitedIndices] = useState<Set<number>>(() => new Set([0]));
 
   useEffect(() => {
     setSelectedIndex(0);
+    setVisitedIndices(new Set([0]));
   }, [diagram.title]);
 
   if (nodes.length === 0) {
@@ -49,12 +80,23 @@ export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) 
   const activeNode = nodes[activeIndex];
   const activeColors = getAccentVar(activeNode.accent);
 
+  const selectNode = (idx: number) => {
+    const safeIdx = ((idx % nodes.length) + nodes.length) % nodes.length;
+    setSelectedIndex(safeIdx);
+    setVisitedIndices((prev) => {
+      if (prev.has(safeIdx)) return prev;
+      const next = new Set(prev);
+      next.add(safeIdx);
+      return next;
+    });
+  };
+
   const handlePrev = () => {
-    setSelectedIndex((prev) => (prev - 1 + nodes.length) % nodes.length);
+    selectNode(selectedIndex - 1);
   };
 
   const handleNext = () => {
-    setSelectedIndex((prev) => (prev + 1) % nodes.length);
+    selectNode(selectedIndex + 1);
   };
 
   const renderInteractiveSvg = () => {
@@ -156,49 +198,70 @@ export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) 
             const { x, y } = coords[i];
             const isSelected = i === activeIndex;
             const colors = getAccentVar(node.accent);
+            const labelLines = wrapSvgLabel(node.label, 17, 2);
             return (
               <g
                 key={node.id}
-                onClick={() => setSelectedIndex(i)}
+                onClick={() => selectNode(i)}
                 className="cursor-pointer"
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setSelectedIndex(i);
+                    selectNode(i);
                   }
                 }}
                 aria-label={`${node.label}: ${node.role}`}
               >
                 <rect
-                  x={x - 74}
-                  y={y - 26}
-                  width="148"
-                  height="52"
-                  rx="12"
+                  x={x - 78}
+                  y={y - 30}
+                  width="156"
+                  height="60"
+                  rx="16"
                   fill={isSelected ? colors.soft : 'var(--bg-surface)'}
                   stroke={isSelected ? colors.stroke : 'var(--border-strong)'}
                   strokeWidth={isSelected ? '2.5' : '1.5'}
                 />
+                <circle
+                  cx={x - 62}
+                  cy={y - 16}
+                  r="9"
+                  fill={isSelected ? colors.stroke : 'var(--bg-muted)'}
+                />
                 <text
-                  x={x}
-                  y={y - 3}
+                  x={x - 62}
+                  y={y - 12.5}
+                  textAnchor="middle"
+                  fill={isSelected ? 'var(--ink-on-accent)' : 'var(--ink-primary)'}
+                  fontSize="9.5"
+                  fontWeight="800"
+                >
+                  {i + 1}
+                </text>
+                <text
+                  x={x + 6}
+                  y={labelLines.length > 1 ? y - 9 : y - 2}
                   textAnchor="middle"
                   fill={isSelected ? colors.stroke : 'var(--ink-primary)'}
-                  fontSize="12.5"
-                  fontWeight="700"
+                  fontSize="11.5"
+                  fontWeight="800"
                 >
-                  {truncateLabel(node.label, 19)}
+                  {labelLines.map((line, li) => (
+                    <tspan key={li} x={x + 6} dy={li === 0 ? 0 : 13}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
                 <text
                   x={x}
-                  y={y + 14}
+                  y={y + 21}
                   textAnchor="middle"
                   fill="var(--ink-muted)"
-                  fontSize="10.5"
+                  fontSize="9.5"
                 >
-                  {truncateLabel(dlpMode ? node.labelEn : node.role, 22)}
+                  {truncateLabel(dlpMode ? node.labelEn : node.role, 24)}
                 </text>
               </g>
             );
@@ -623,11 +686,22 @@ export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div
-            className="flex items-center gap-2 text-xs font-bold tracking-wide uppercase"
+            className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wide uppercase"
             style={{ color: 'var(--accent-primary)' }}
           >
             <Eye className="h-4 w-4" aria-hidden="true" />
             <span>Rajah Konsep Interaktif</span>
+            <span
+              className="tabular-nums rounded-full px-2 py-0.5 text-[10px] font-extrabold normal-case"
+              style={{
+                backgroundColor:
+                  visitedIndices.size === nodes.length ? 'var(--success-soft)' : 'var(--bg-mint)',
+                color:
+                  visitedIndices.size === nodes.length ? 'var(--success)' : 'var(--accent-primary)',
+              }}
+            >
+              Teroka {visitedIndices.size}/{nodes.length}
+            </span>
           </div>
           <h2 className="mt-1 text-lg font-extrabold sm:text-xl" style={{ color: 'var(--ink-primary)' }}>
             {diagram.title}
@@ -693,15 +767,19 @@ export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) 
             <button
               key={node.id}
               type="button"
-              onClick={() => setSelectedIndex(i)}
-              className="rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors"
+              onClick={() => selectNode(i)}
+              className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
               style={{
-                backgroundColor: isSelected ? colors.soft : 'var(--bg-surface)',
+                backgroundColor: isSelected
+                  ? colors.soft
+                  : visitedIndices.has(i)
+                    ? 'var(--bg-mint)'
+                    : 'var(--bg-surface)',
                 borderColor: isSelected ? colors.stroke : 'var(--border-subtle)',
                 color: isSelected ? colors.stroke : 'var(--ink-secondary)',
               }}
             >
-              {node.label}
+              {i + 1}. {node.label}
             </button>
           );
         })}
@@ -714,29 +792,63 @@ export function ConceptVisualizer({ diagram, dlpMode }: ConceptVisualizerProps) 
           borderColor: activeColors.stroke,
         }}
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-            {activeNode.label}
-            {dlpMode && (
-              <span className="ml-2 text-sm font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                ({activeNode.labelEn})
-              </span>
-            )}
-          </h3>
-          <span
-            className="rounded-md px-2.5 py-1 text-xs font-bold leading-snug"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: activeColors.stroke,
-            }}
-          >
-            {activeNode.role}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+              {activeIndex + 1}. {activeNode.label}
+              {dlpMode && (
+                <span className="ml-2 text-sm font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  ({activeNode.labelEn})
+                </span>
+              )}
+            </h3>
+            <span
+              className="rounded-full px-2.5 py-0.5 text-xs font-bold leading-snug"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: activeColors.stroke,
+              }}
+            >
+              {activeNode.role}
+            </span>
+          </div>
+          <ReadAloudButton
+            text={`${activeNode.label}. ${activeNode.role}. ${activeNode.detail}${activeNode.example ? `. Contoh harian: ${activeNode.example}` : ''}`}
+            label="Dengar Nod"
+            compact
+          />
         </div>
 
         <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
           {activeNode.detail}
         </p>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: activeColors.stroke,
+            }}
+          >
+            <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Kunci Ingatan UASA: {activeNode.role}</span>
+          </span>
+          {nodes.length > 1 && (
+            <button
+              type="button"
+              onClick={handleNext}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold cursor-pointer transition-colors"
+              style={{
+                backgroundColor: activeColors.stroke,
+                color: 'var(--ink-on-accent)',
+              }}
+            >
+              <span>Nod Seterusnya</span>
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         {activeNode.example && (
           <div

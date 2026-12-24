@@ -33,8 +33,12 @@ export function SoundWaveLab({ dlpMode = false, onComplete }: SoundWaveLabProps)
     if (reducedMotion) return;
 
     let rafId = 0;
-    const step = () => {
-      setPhase((p) => (p + 0.14) % (Math.PI * 2));
+    let lastTime = 0;
+    const step = (now: number) => {
+      if (lastTime === 0) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      setPhase((p) => (p + dt * 8.4) % (Math.PI * 2));
       rafId = window.requestAnimationFrame(step);
     };
     rafId = window.requestAnimationFrame(step);

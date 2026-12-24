@@ -18,6 +18,7 @@ export interface YouTubeVideoPlayerProps {
   onStop: () => void;
   compact?: boolean;
   chapterLinkTo?: string;
+  headerBadge?: string;
 }
 
 export function YouTubeVideoPlayer({
@@ -27,6 +28,7 @@ export function YouTubeVideoPlayer({
   onStop,
   compact = false,
   chapterLinkTo,
+  headerBadge,
 }: YouTubeVideoPlayerProps) {
   const [ccEnabled, setCcEnabled] = useState(true);
 
@@ -91,12 +93,12 @@ export function YouTubeVideoPlayer({
                 className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
                 style={{
                   backgroundColor: isEnglish
-                    ? 'rgba(30, 64, 175, 0.9)'
-                    : 'rgba(5, 150, 105, 0.92)',
+                    ? 'rgba(30, 64, 175, 0.92)'
+                    : 'rgba(5, 150, 105, 0.95)',
                   color: 'rgba(255, 255, 255, 0.98)',
                 }}
               >
-                {isEnglish ? 'Visual Konsep · EN' : 'BM KSSM'}
+                {headerBadge ?? (isEnglish ? 'Bahasa Inggeris · Animasi Visual' : 'Bahasa Malaysia · KSSM')}
               </span>
 
               {video.hasCaptions && (
@@ -234,7 +236,7 @@ export function YouTubeVideoPlayer({
             )}
           </div>
 
-          {isEnglish && (
+          {isEnglish ? (
             <p
               className="rounded-xl border px-3 py-1.5 text-xs font-semibold leading-relaxed"
               style={{
@@ -243,7 +245,18 @@ export function YouTubeVideoPlayer({
                 color: 'var(--ink-primary)',
               }}
             >
-              Video animasi &amp; visual antarabangsa untuk membantu faham konsep dan teori sains. Aktifkan Sari Kata (CC) &gt; Tetapan &gt; Subtitles &gt; Auto-translate &gt; Malay, dan rujuk nota KSSM untuk kata kunci peperiksaan.
+              Animasi visual Bahasa Inggeris untuk faham gambaran besar konsep. Aktifkan Sari Kata (CC) &gt; Tetapan &gt; Subtitles &gt; Auto-translate &gt; Malay, atau tonton video Bahasa Malaysia di sebelah!
+            </p>
+          ) : (
+            <p
+              className="rounded-xl border px-3 py-1.5 text-xs font-semibold leading-relaxed"
+              style={{
+                backgroundColor: 'var(--success-soft)',
+                borderColor: 'var(--success)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              Penerangan Bahasa Malaysia (mesra pelajar): paus video bila perlu untuk salin kata kunci penting dan bandingkan dengan infografik di bawah.
             </p>
           )}
         </div>

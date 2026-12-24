@@ -4,6 +4,8 @@ export const GAME_WIDTH = 800;
 export const GAME_HEIGHT = 480;
 export const MAX_DPR = 1.5;
 const MAX_DT = 0.05;
+const FIXED_STEP = 1 / 60;
+const MAX_SUBSTEPS = 4;
 
 export interface UseGameCanvasOptions {
   paused?: boolean;
@@ -52,6 +54,7 @@ export function useGameCanvas({
 
     let rafId = 0;
     let lastTime = 0;
+    let accumulator = 0;
     let elapsed = 0;
     let tabHidden = typeof document !== 'undefined' ? document.hidden : false;
     let windowBlurred = false;
@@ -96,8 +99,16 @@ export function useGameCanvas({
 
       const effectivePaused = pausedRef.current || windowBlurred;
       if (!effectivePaused) {
-        elapsed += dt;
-        onUpdateRef.current(dt, elapsed);
+        accumulator = Math.min(accumulator + dt, FIXED_STEP * MAX_SUBSTEPS);
+        let steps = 0;
+        while (accumulator >= FIXED_STEP && steps < MAX_SUBSTEPS) {
+          elapsed += FIXED_STEP;
+          onUpdateRef.current(FIXED_STEP, elapsed);
+          accumulator -= FIXED_STEP;
+          steps += 1;
+        }
+      } else {
+        accumulator = 0;
       }
       drawFrame();
 
@@ -107,6 +118,7 @@ export function useGameCanvas({
     const startLoop = () => {
       if (disposed || tabHidden || rafId !== 0) return;
       lastTime = 0;
+      accumulator = 0;
       rafId = window.requestAnimationFrame(loop);
     };
 
@@ -122,12 +134,14 @@ export function useGameCanvas({
       } else {
         setIsAutoPaused(windowBlurred);
         lastTime = 0;
+        accumulator = 0;
         startLoop();
       }
     };
 
     const handleBlur = () => {
       windowBlurred = true;
+      accumulator = 0;
       setIsAutoPaused(true);
       onAutoPauseRef.current?.();
     };
@@ -136,6 +150,7 @@ export function useGameCanvas({
       windowBlurred = false;
       setIsAutoPaused(tabHidden);
       lastTime = 0;
+      accumulator = 0;
     };
 
     const handleResize = () => {

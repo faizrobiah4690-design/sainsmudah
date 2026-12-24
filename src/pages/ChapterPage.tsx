@@ -12,22 +12,28 @@ import {
   PlayCircle,
   Sparkles,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ChapterInfographicSummary } from '../components/learning/ChapterInfographicSummary';
 import { ChapterMediaGallery } from '../components/learning/ChapterMediaGallery';
 import { ChapterVideoPlaylist } from '../components/learning/ChapterVideoPlaylist';
 import { ConceptVisualizer } from '../components/learning/ConceptVisualizer';
-import { DeepNotesPanel } from '../components/learning/DeepNotesPanel';
 import { InteractiveSlotsStudio } from '../components/learning/InteractiveSlotsStudio';
 import { ReadAloudButton } from '../components/learning/ReadAloudButton';
+import { SubtopicInfographicCard } from '../components/learning/SubtopicInfographicCard';
 import { TieredQuiz } from '../components/learning/TieredQuiz';
 import { YouTubeVideoPlayer } from '../components/learning/YouTubeVideoPlayer';
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
-import { getDeepNotesByChapterId } from '../data/deepNotes';
-import { getLessonVideo } from '../data/youtubeVideos';
+import { getLessonVideosPair } from '../data/youtubeVideos';
 import { getRecommendedGamesForChapter } from '../games/data/gamesCatalog';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { computeChapterMastery } from '../lib/mastery';
+import type { ChapterDeepNotes } from '../types/science';
+
+const LazyDeepNotesPanel = lazyWithRetry(() =>
+  import('../components/learning/DeepNotesPanel').then((m) => ({ default: m.DeepNotesPanel })),
+);
 
 type ChapterTab = 'lihat' | 'cuba' | 'kuasai';
 
@@ -46,11 +52,25 @@ export function ChapterPage() {
   const [activeVideoKey, setActiveVideoKey] = useState<string | null>(null);
 
   const chapter = id ? getChapterById(id) : undefined;
-  const deepNotes = chapter ? getDeepNotesByChapterId(chapter.id) : undefined;
+  const [deepNotes, setDeepNotes] = useState<ChapterDeepNotes | undefined>(undefined);
   const recommendedGames = useMemo(
     () => (chapter ? getRecommendedGamesForChapter(chapter.id) : []),
     [chapter],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    setDeepNotes(undefined);
+    if (!chapter) return undefined;
+    void import('../data/deepNotes').then((mod) => {
+      if (!cancelled) {
+        setDeepNotes(mod.getDeepNotesByChapterId(chapter.id));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [chapter]);
 
   useEffect(() => {
     setActiveTab('lihat');
@@ -281,6 +301,16 @@ export function ChapterPage() {
 
       {activeTab === 'lihat' && (
         <div className="space-y-6">
+          <ChapterInfographicSummary
+            chapter={chapter}
+            lessonsReadSet={lessonsReadSet}
+            onJumpToLesson={(lessonId) => {
+              setOpenLessonId(lessonId);
+              const el = document.getElementById(`lesson-${lessonId}`);
+              el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          />
+
           <ChapterMediaGallery
             chapterId={chapter.id}
             chapterTitle={chapter.title}
@@ -301,11 +331,26 @@ export function ChapterPage() {
           <ConceptVisualizer diagram={chapter.visualDiagram} dlpMode={prefs.dlpMode} />
 
           {deepNotes && (
-            <DeepNotesPanel
-              notes={deepNotes}
-              chapterTitle={chapter.title}
-              dlpMode={prefs.dlpMode}
-            />
+            <Suspense
+              fallback={
+                <div
+                  className="rounded-3xl border p-6 text-center text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  Memuatkan nota mendalam bab...
+                </div>
+              }
+            >
+              <LazyDeepNotesPanel
+                notes={deepNotes}
+                chapterTitle={chapter.title}
+                dlpMode={prefs.dlpMode}
+              />
+            </Suspense>
           )}
 
           <section className="space-y-3">
@@ -321,12 +366,13 @@ export function ChapterPage() {
             {chapter.lessons.map((lesson, idx) => {
               const isOpen = openLessonId === lesson.id;
               const isRead = lessonsReadSet.has(lesson.id);
-              const lessonVideo = getLessonVideo(chapter.id, lesson.id);
+              const lessonVideos = getLessonVideosPair(chapter.id, lesson.id);
 
               return (
                 <article
+                  id={`lesson-${lesson.id}`}
                   key={lesson.id}
-                  className="overflow-hidden rounded-2xl border"
+                  className="scroll-mt-20 overflow-hidden rounded-2xl border"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: isRead ? 'var(--success)' : 'var(--border-subtle)',
@@ -375,90 +421,58 @@ export function ChapterPage() {
 
                   {isOpen && (
                     <div
-                      className="space-y-4 border-t p-4 sm:p-5"
+                      className="space-y-5 border-t p-4 sm:p-5"
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <ReadAloudButton
-                          text={`${lesson.title}. Analogi mudah: ${lesson.analogy}. ${lesson.points.join('. ')}`}
-                          label="Baca Langkah"
-                        />
-                      </div>
+                      <SubtopicInfographicCard
+                        lesson={lesson}
+                        stepNumber={idx + 1}
+                        form={chapter.form}
+                        dlpMode={prefs.dlpMode}
+                      />
 
-                      <div
-                        className="rounded-xl p-3.5 text-sm"
-                        style={{
-                          backgroundColor: 'var(--accent-gold-soft)',
-                          color: 'var(--ink-primary)',
-                        }}
-                      >
-                        <strong>Analogi mudah: </strong>
-                        {lesson.analogy}
-                      </div>
-
-                      <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-                        {lesson.points.map((pt, ptIdx) => (
-                          <li key={ptIdx}>{pt}</li>
-                        ))}
-                      </ul>
-
-                      {lesson.keyTerms.length > 0 && (
-                        <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--border-subtle)' }}>
-                          <table className="w-full text-left text-xs sm:text-sm">
-                            <thead style={{ backgroundColor: 'var(--bg-muted)', color: 'var(--ink-primary)' }}>
-                              <tr>
-                                <th className="px-3 py-2 font-bold">Istilah (BM)</th>
-                                <th className="px-3 py-2 font-bold">English (DLP)</th>
-                                <th className="px-3 py-2 font-bold">Maksud Ringkas</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {lesson.keyTerms.map((term, tIdx) => (
-                                <tr
-                                  key={tIdx}
-                                  className="border-t"
-                                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
-                                >
-                                  <td className="px-3 py-2 font-bold" style={{ color: 'var(--ink-primary)' }}>
-                                    {term.bm}
-                                  </td>
-                                  <td className="px-3 py-2 italic">{term.en}</td>
-                                  <td className="px-3 py-2">{term.meaning}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-
-                      <div
-                        className="rounded-xl border p-3.5 text-sm"
-                        style={{
-                          backgroundColor: 'var(--accent-primary-soft)',
-                          borderColor: 'var(--accent-primary)',
-                          color: 'var(--ink-primary)',
-                        }}
-                      >
-                        <strong style={{ color: 'var(--accent-primary)' }}>Tip UASA: </strong>
-                        {lesson.examTip}
-                      </div>
-
-                      {lessonVideo && (
-                        <div className="space-y-2 pt-1">
-                          <div
-                            className="flex items-center gap-1.5 text-xs font-extrabold uppercase"
-                            style={{ color: 'var(--accent-primary)' }}
-                          >
-                            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span>Video Subtopik Ini</span>
+                      {(lessonVideos.bm || lessonVideos.en) && (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div
+                              className="flex items-center gap-1.5 text-xs font-extrabold uppercase"
+                              style={{ color: 'var(--accent-primary)' }}
+                            >
+                              <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span>Video Subtopik Sebelah-Menyebelah (BM + EN)</span>
+                            </div>
+                            <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                              1 pemain aktif pada satu masa
+                            </span>
                           </div>
-                          <YouTubeVideoPlayer
-                            video={lessonVideo}
-                            compact
-                            isPlaying={activeVideoKey === `inline-${lesson.id}`}
-                            onPlay={() => setActiveVideoKey(`inline-${lesson.id}`)}
-                            onStop={() => setActiveVideoKey(null)}
-                          />
+                          <div
+                            className={
+                              lessonVideos.bm && lessonVideos.en
+                                ? 'grid gap-4 lg:grid-cols-2'
+                                : 'grid gap-4'
+                            }
+                          >
+                            {lessonVideos.bm && (
+                              <YouTubeVideoPlayer
+                                video={lessonVideos.bm}
+                                headerBadge="Bahasa Malaysia · Disyorkan"
+                                compact
+                                isPlaying={activeVideoKey === `inline-bm-${lesson.id}`}
+                                onPlay={() => setActiveVideoKey(`inline-bm-${lesson.id}`)}
+                                onStop={() => setActiveVideoKey(null)}
+                              />
+                            )}
+                            {lessonVideos.en && (
+                              <YouTubeVideoPlayer
+                                video={lessonVideos.en}
+                                headerBadge="Bahasa Inggeris · Animasi Visual"
+                                compact
+                                isPlaying={activeVideoKey === `inline-en-${lesson.id}`}
+                                onPlay={() => setActiveVideoKey(`inline-en-${lesson.id}`)}
+                                onStop={() => setActiveVideoKey(null)}
+                              />
+                            )}
+                          </div>
                         </div>
                       )}
 

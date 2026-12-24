@@ -7,10 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Crown,
   Flame,
-  Grid2x2,
   Heart,
   HelpCircle,
+  Map,
   Maximize2,
   Minimize2,
   Pause,
@@ -22,6 +23,7 @@ import {
   Volume2,
   VolumeX,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import {
   DIFFICULTY_CONFIGS,
@@ -31,7 +33,7 @@ import {
   type GameRunResult,
   type ScienceGateQuestion,
 } from '../types';
-import { isSoundMuted, toggleSoundMuted } from '../core/sound';
+import { isSoundMuted, toggleSoundMuted, unlockAudio } from '../core/sound';
 import { ReadAloudButton } from '../../components/learning/ReadAloudButton';
 
 export interface GameShellProps {
@@ -52,6 +54,7 @@ export interface GameShellProps {
   onChangeDifficulty: (d: GameDifficulty) => void;
   onNextLevel?: () => void;
   onSelectLevel?: (levelNumber: number) => void;
+  onOverlayChange?: (open: boolean) => void;
   levelProgress?: Record<string, { bestStars: number; completedDifficulties: GameDifficulty[] }>;
   activeGate: ScienceGateQuestion | null;
   onAnswerGate: (correct: boolean) => void;
@@ -88,6 +91,7 @@ export function GameShell({
   onChangeDifficulty,
   onNextLevel,
   onSelectLevel,
+  onOverlayChange,
   levelProgress,
   activeGate,
   onAnswerGate,
@@ -112,6 +116,10 @@ export function GameShell({
   const isOverlayOpen = showStartOverlay || showLevelPicker;
 
   useEffect(() => {
+    onOverlayChange?.(isOverlayOpen);
+  }, [isOverlayOpen, onOverlayChange]);
+
+  useEffect(() => {
     setSelectedOption(null);
   }, [activeGate?.id]);
 
@@ -129,14 +137,14 @@ export function GameShell({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Show the quick start card only on fresh game entry, not on restart/next level.
+  // Show quick Mission Launch Card only on fresh game entry, not on restart/next level.
   useEffect(() => {
     if (!hasAutoDismissedForSession.current) {
       setShowStartOverlay(true);
     }
   }, [game.id]);
 
-  // Dismiss start overlay with Enter/Space for snappy arcade feel.
+  // Dismiss start overlay with Enter/Space for snappy under-3s arcade entry.
   useEffect(() => {
     if (!showStartOverlay || activeGate || result) return;
     const onKeyStart = (e: KeyboardEvent) => {
@@ -144,6 +152,7 @@ export function GameShell({
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
         e.preventDefault();
+        unlockAudio();
         hasAutoDismissedForSession.current = true;
         setShowStartOverlay(false);
         setShowLevelPicker(false);
@@ -153,6 +162,39 @@ export function GameShell({
     window.addEventListener('keydown', onKeyStart);
     return () => window.removeEventListener('keydown', onKeyStart);
   }, [activeGate, onTogglePause, paused, result, showStartOverlay]);
+
+  // Science Gate keyboard controls: 1-4 picks option, Enter/Space continues.
+  useEffect(() => {
+    if (!activeGate) return;
+    const onGateKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (selectedOption === null) {
+        const num = Number(e.key);
+        if (num >= 1 && num <= 4 && num - 1 < activeGate.options.length) {
+          e.preventDefault();
+          setSelectedOption(num - 1);
+        }
+      } else if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        const isCorrect = selectedOption === activeGate.correctIndex;
+        setSelectedOption(null);
+        onAnswerGate(isCorrect);
+      }
+    };
+    window.addEventListener('keydown', onGateKey);
+    return () => window.removeEventListener('keydown', onGateKey);
+  }, [activeGate, onAnswerGate, selectedOption]);
 
   const handleToggleFullscreen = async () => {
     const el = shellRef.current;
@@ -174,6 +216,7 @@ export function GameShell({
   };
 
   const handleStartPlay = () => {
+    unlockAudio();
     hasAutoDismissedForSession.current = true;
     setShowStartOverlay(false);
     setShowLevelPicker(false);
@@ -181,6 +224,7 @@ export function GameShell({
   };
 
   const handlePickLevel = (lvNum: number) => {
+    unlockAudio();
     hasAutoDismissedForSession.current = true;
     setShowStartOverlay(false);
     setShowLevelPicker(false);
@@ -190,10 +234,17 @@ export function GameShell({
   };
 
   const handleRestartDirect = () => {
+    unlockAudio();
     hasAutoDismissedForSession.current = true;
     setShowStartOverlay(false);
     setShowLevelPicker(false);
     onRestart();
+  };
+
+  const handleTryHardMode = () => {
+    hasAutoDismissedForSession.current = true;
+    setShowDiffPicker(false);
+    onChangeDifficulty('sukar');
   };
 
   useEffect(() => {
@@ -254,72 +305,73 @@ export function GameShell({
     <section
       ref={shellRef}
       aria-label={`${game.title} Tahap ${level.levelNumber}`}
-      className="w-full min-w-0 overflow-hidden"
+      className="w-full min-w-0 space-y-2.5"
       style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--game-panel-border)',
-        borderRadius: isFullscreen ? '0px' : '1.25rem',
-        boxShadow: 'var(--shadow-md)',
+        backgroundColor: isFullscreen ? 'var(--game-bezel-bg, var(--game-space))' : 'transparent',
+        padding: isFullscreen ? '0.75rem' : undefined,
       }}
     >
-      {/* Sleek KiraCerdas-inspired Single-Row Arcade Top Bar */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4"
-        style={{
-          backgroundColor: 'var(--game-panel)',
-          borderBottom: '1px solid var(--game-panel-border)',
-        }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Floating Capsule Arcade HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Left Navigation & Title Capsule */}
+        <div
+          className="arcade-capsule flex min-w-0 items-center gap-2 rounded-full border px-2 py-1.5 sm:pr-4"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+            boxShadow: 'var(--shadow-sm)',
+          }}
+        >
           <button
             type="button"
             onClick={onExit}
             aria-label="Keluar ke arked permainan"
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold transition-colors cursor-pointer"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold transition-colors cursor-pointer"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--ink-primary)',
-              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-mint)',
+              color: 'var(--accent-primary)',
             }}
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Arked</span>
           </button>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="min-w-0 pr-1">
+            <div className="flex min-w-0 items-center gap-1.5">
               <h2
-                className="truncate text-sm font-extrabold leading-tight sm:text-[15px]"
+                className="truncate text-xs font-extrabold leading-tight sm:text-sm"
                 style={{ color: 'var(--ink-primary)' }}
               >
                 {game.title}
               </h2>
               <span
-                className="hidden shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums sm:inline-flex"
+                className="hidden shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums sm:inline-flex"
                 style={{
                   backgroundColor: game.softVar,
-                  color: game.accentVar,
+                  color: 'var(--ink-primary)',
                 }}
               >
-                T{level.form} · {level.levelNumber}/11
+                T{level.form} · L{level.levelNumber}
               </span>
             </div>
-            <p className="truncate text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            <p className="truncate text-[10px] font-semibold sm:text-[11px]" style={{ color: 'var(--ink-muted)' }}>
               {level.title}
               {dlpMode ? ` | ${game.titleEn}` : ''}
             </p>
           </div>
         </div>
 
+        {/* Center Score / Lives / Combo / Difficulty Capsules */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Compact Difficulty Segmented Pill */}
+          {/* Compact Difficulty Segmented Capsule */}
           <div
             role="group"
             aria-label="Pilih tahap kesukaran"
-            className="inline-flex items-center rounded-full p-0.5"
+            className="arcade-capsule inline-flex items-center rounded-full border p-0.5"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
             {DIFFICULTIES.map((diffKey) => {
@@ -341,43 +393,53 @@ export function GameShell({
             })}
           </div>
 
+          {/* Crisp Tabular Score, Lives & Combo Capsule */}
           <div
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums"
+            className="arcade-capsule inline-flex items-center gap-1 rounded-full border p-1"
             style={{
-              backgroundColor: 'var(--accent-gold-soft)',
-              color: 'var(--accent-gold)',
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
-            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{score}</span>
-          </div>
-
-          <div
-            aria-label={`Nyawa ${lives} daripada ${resolvedMaxLives}`}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold tabular-nums"
-            style={{
-              backgroundColor: 'var(--danger-soft)',
-              color: 'var(--danger)',
-            }}
-          >
-            <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {Math.max(0, lives)}/{resolvedMaxLives}
-            </span>
-          </div>
-
-          {combo > 1 && (
             <div
-              className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-xs font-extrabold tabular-nums"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums"
               style={{
-                backgroundColor: 'var(--theme-f3-soft)',
-                color: 'var(--theme-f3)',
+                backgroundColor: 'var(--accent-gold-soft)',
+                color: 'var(--accent-gold)',
               }}
             >
-              <Flame className="h-3 w-3" aria-hidden="true" />
-              <span>x{combo}</span>
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{score}</span>
             </div>
-          )}
+
+            <div
+              aria-label={`Nyawa ${lives} daripada ${resolvedMaxLives}`}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums"
+              style={{
+                backgroundColor: 'var(--danger-soft)',
+                color: 'var(--danger)',
+              }}
+            >
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {Math.max(0, lives)}/{resolvedMaxLives}
+              </span>
+            </div>
+
+            {combo > 1 && (
+              <div
+                className="inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums"
+                style={{
+                  backgroundColor: 'var(--theme-f3-soft)',
+                  color: 'var(--theme-f3)',
+                }}
+              >
+                <Flame className="h-3 w-3" aria-hidden="true" />
+                <span>x{combo}</span>
+              </div>
+            )}
+          </div>
 
           {onToggleRelaxMode && (
             <button
@@ -385,11 +447,12 @@ export function GameShell({
               onClick={onToggleRelaxMode}
               aria-pressed={relaxMode}
               title="Mod Santai: perlahankan kelajuan permainan kepada 0.75x"
-              className="inline-flex min-h-[34px] items-center rounded-full px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
+              className="inline-flex min-h-[36px] items-center rounded-full border px-3 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
               style={{
                 backgroundColor: relaxMode ? 'var(--theme-f2-soft)' : 'var(--bg-surface)',
                 color: relaxMode ? 'var(--theme-f2)' : 'var(--ink-secondary)',
-                border: `1px solid ${relaxMode ? 'var(--theme-f2)' : 'var(--border-subtle)'}`,
+                borderColor: relaxMode ? 'var(--theme-f2)' : 'var(--border-subtle)',
+                boxShadow: 'var(--shadow-sm)',
               }}
             >
               <span>{relaxMode ? 'Santai 0.75x' : '0.75x'}</span>
@@ -398,7 +461,15 @@ export function GameShell({
 
           {extraHud}
 
-          <div className="inline-flex items-center gap-1">
+          {/* Uncluttered Utility Icon Capsule */}
+          <div
+            className="arcade-capsule inline-flex items-center gap-1 rounded-full border p-1"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-sm)',
+            }}
+          >
             {onSelectLevel && (
               <button
                 type="button"
@@ -406,16 +477,15 @@ export function GameShell({
                   setShowStartOverlay(false);
                   setShowLevelPicker((v) => !v);
                 }}
-                aria-label="Pilih tahap 1 hingga 11"
-                title="Pilih Tahap (1-11)"
-                className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full transition-colors cursor-pointer"
+                aria-label="Peta tahap 1 hingga 11"
+                title="Peta Tahap (1-11)"
+                className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full transition-colors cursor-pointer"
                 style={{
-                  backgroundColor: showLevelPicker ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                  backgroundColor: showLevelPicker ? 'var(--accent-primary)' : 'transparent',
                   color: showLevelPicker ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
-                  border: '1px solid var(--border-subtle)',
                 }}
               >
-                <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Map className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
 
@@ -424,11 +494,9 @@ export function GameShell({
               onClick={handleToggleMute}
               aria-label={muted ? 'Aktifkan bunyi (M)' : 'Senyapkan bunyi (M)'}
               title={muted ? 'Aktifkan bunyi (M)' : 'Senyapkan bunyi (M)'}
-              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full transition-colors cursor-pointer"
+              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full transition-colors cursor-pointer"
               style={{
-                backgroundColor: 'var(--bg-surface)',
                 color: muted ? 'var(--ink-muted)' : 'var(--ink-primary)',
-                border: '1px solid var(--border-subtle)',
               }}
             >
               {muted ? (
@@ -444,11 +512,10 @@ export function GameShell({
               disabled={Boolean(activeGate || result || isOverlayOpen)}
               aria-label={paused ? 'Sambung permainan (P)' : 'Jeda permainan (P)'}
               title={paused ? 'Sambung (P)' : 'Jeda (P)'}
-              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-45"
+              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-45"
               style={{
-                backgroundColor: paused ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                backgroundColor: paused ? 'var(--accent-primary)' : 'transparent',
                 color: paused ? 'var(--ink-on-accent)' : 'var(--ink-primary)',
-                border: '1px solid var(--border-subtle)',
               }}
             >
               {paused ? (
@@ -463,11 +530,9 @@ export function GameShell({
               onClick={handleRestartDirect}
               aria-label="Mula semula tahap (R)"
               title="Mula semula (R)"
-              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full transition-colors cursor-pointer"
+              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full transition-colors cursor-pointer"
               style={{
-                backgroundColor: 'var(--bg-surface)',
                 color: 'var(--ink-primary)',
-                border: '1px solid var(--border-subtle)',
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -478,11 +543,9 @@ export function GameShell({
               onClick={() => void handleToggleFullscreen()}
               aria-label={isFullscreen ? 'Keluar skrin penuh' : 'Skrin penuh'}
               title={isFullscreen ? 'Keluar Skrin Penuh' : 'Skrin Penuh'}
-              className="flex min-h-[34px] min-w-[34px] items-center justify-center rounded-full transition-colors cursor-pointer"
+              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded-full transition-colors cursor-pointer"
               style={{
-                backgroundColor: 'var(--bg-surface)',
                 color: 'var(--ink-primary)',
-                border: '1px solid var(--border-subtle)',
               }}
             >
               {isFullscreen ? (
@@ -495,148 +558,179 @@ export function GameShell({
         </div>
       </div>
 
-      {/* Centered Bezel Stage */}
+      {/* Organic Curved Cinema Bezel Stage */}
       <div
-        className={`relative flex w-full items-center justify-center overflow-hidden p-2 sm:p-3 ${
-          isFullscreen ? 'min-h-[calc(100vh-120px)]' : ''
+        className={`arcade-stage-frame relative flex w-full items-center justify-center overflow-hidden rounded-[26px] border-2 p-2 sm:p-3 ${
+          isFullscreen ? 'min-h-[calc(100vh-140px)]' : ''
         }`}
-        style={{ backgroundColor: 'var(--game-space)' }}
+        style={{
+          backgroundColor: 'var(--game-bezel-bg, var(--game-space))',
+          borderColor: 'var(--game-bezel-rim, var(--border-strong))',
+          boxShadow: 'var(--shadow-md)',
+          touchAction: 'none',
+          overscrollBehavior: 'none',
+        }}
       >
         <div
-          className="relative mx-auto w-full max-w-[900px] overflow-hidden rounded-2xl border-2"
+          className="relative mx-auto w-full max-w-[900px] overflow-hidden rounded-[18px]"
           style={{
-            borderColor: 'var(--border-strong)',
-            boxShadow: 'var(--shadow-md)',
+            boxShadow: '0 0 0 1px color-mix(in srgb, var(--game-bezel-rim, var(--border-strong)) 60%, transparent)',
+            touchAction: 'none',
+            overscrollBehavior: 'none',
           }}
         >
           {children}
 
-          {/* KiraCerdas-Inspired Start / Quick Level Selector Overlay */}
+          {/* Snappy Organic Mission Launch Card / Horizontal Node Picker */}
           {(showStartOverlay || showLevelPicker) && !activeGate && !result && (
             <div
               role="dialog"
               aria-modal="true"
               aria-label={`Menu Mula ${game.title}`}
-              className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
+              className="absolute inset-0 z-30 flex flex-col items-center overflow-y-auto p-3 sm:p-5"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--game-space) 82%, transparent)',
+                touchAction: 'auto',
               }}
             >
               <div
-                className="w-full max-w-2xl rounded-2xl border-2 p-4 sm:p-5"
+                className="my-auto w-full max-w-xl rounded-[26px] border-2 p-4 sm:p-5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--accent-primary)',
                   boxShadow: 'var(--shadow-md)',
+                  animation: 'arcade-pop 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15)',
                 }}
               >
-                <div
-                  className="rounded-xl px-4 py-2.5 text-center"
-                  style={{
-                    backgroundColor: 'var(--accent-primary)',
-                    color: 'var(--ink-on-accent)',
-                  }}
-                >
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-90">
-                    {game.genre} · {game.timingLabel}
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
+                        style={{
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--ink-on-accent)',
+                        }}
+                      >
+                        T{level.form} · Tahap {level.levelNumber}/11
+                      </span>
+                      <span
+                        className="text-[11px] font-bold"
+                        style={{ color: 'var(--ink-muted)' }}
+                      >
+                        {game.genre}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-extrabold leading-tight sm:text-xl" style={{ color: 'var(--ink-primary)' }}>
+                      {level.title}
+                    </h3>
+                    <p className="text-xs font-semibold" style={{ color: 'var(--accent-primary)' }}>
+                      {level.topic}
+                    </p>
                   </div>
-                  <h3 className="text-lg font-extrabold leading-tight sm:text-xl">
-                    {game.title}
-                  </h3>
-                </div>
 
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div
-                    className="rounded-xl border p-2.5 text-xs leading-relaxed"
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold"
                     style={{
                       backgroundColor: 'var(--bg-mint)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--ink-secondary)',
+                      color: 'var(--accent-primary)',
                     }}
                   >
-                    <strong style={{ color: 'var(--ink-primary)' }}>
-                      Misi Tahap {level.levelNumber}:{' '}
-                    </strong>
-                    {level.scienceBrief}
-                  </div>
-                  <div
-                    className="rounded-xl border p-2.5 text-xs leading-relaxed"
-                    style={{
-                      backgroundColor: diffConfig.hintVisible
-                        ? 'var(--theme-f2-soft)'
-                        : 'var(--danger-soft)',
-                      borderColor: 'var(--border-subtle)',
-                      color: diffConfig.hintVisible ? 'var(--ink-secondary)' : 'var(--danger)',
-                    }}
-                  >
+                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{diffConfig.label}</span>
+                  </span>
+                </div>
+
+                <div
+                  className="mt-3 rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed"
+                  style={{
+                    backgroundColor: 'var(--bg-mint)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <strong style={{ color: 'var(--ink-primary)' }}>Misi: </strong>
+                  {level.scienceBrief}
+                  <div className="mt-1.5 pt-1.5 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                     {diffConfig.hintVisible ? (
-                      <>
-                        <strong style={{ color: 'var(--theme-f2)' }}>Formula: </strong>
+                      <span style={{ color: 'var(--theme-f2)' }}>
+                        <strong>Formula: </strong>
                         {level.formulaHint}
-                      </>
+                      </span>
                     ) : (
-                      <strong>Mod Sukar: Petunjuk disembunyikan!</strong>
+                      <strong style={{ color: 'var(--danger)' }}>
+                        Mod Sukar: Petunjuk disembunyikan!
+                      </strong>
                     )}
                   </div>
                 </div>
 
+                {/* Compact Horizontal Scrollable 1..11 Circular Node Strip */}
                 {onSelectLevel && (
-                  <div className="mt-3">
+                  <div className="mt-3.5">
                     <div
-                      className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase"
+                      className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold"
                       style={{ color: 'var(--ink-muted)' }}
                     >
-                      <span>Pilih Tahap (1-11 · Semua Terbuka)</span>
-                      <span>Mod: {diffConfig.label}</span>
+                      <span>Pilih Tahap (1 - 11 Terbuka)</span>
+                      <span>{game.timingLabel}</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 pb-1 pt-1">
                       {game.levels.map((lv) => {
                         const isCur = lv.levelNumber === level.levelNumber;
                         const entry = levelProgress?.[`${game.id}:${lv.levelNumber}`];
                         const stars = entry?.bestStars ?? 0;
+                        const isBoss = lv.levelNumber === 11;
                         return (
                           <button
                             key={lv.levelNumber}
                             type="button"
                             onClick={() => handlePickLevel(lv.levelNumber)}
-                            className="flex flex-col items-start rounded-xl border px-2 py-1.5 text-left transition-colors cursor-pointer"
+                            aria-label={`Tahap ${lv.levelNumber}: ${lv.title}, ${stars} bintang`}
+                            aria-pressed={isCur}
+                            className="flex h-10 w-10 sm:h-[42px] sm:w-[42px] shrink-0 flex-col items-center justify-center rounded-full border-2 transition-transform transition-colors cursor-pointer"
                             style={{
                               backgroundColor: isCur
-                                ? 'var(--accent-primary-soft)'
-                                : 'var(--bg-canvas)',
-                              borderColor: isCur ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                              borderWidth: isCur ? '2px' : '1px',
+                                ? 'var(--accent-primary)'
+                                : isBoss
+                                  ? 'var(--accent-gold-soft)'
+                                  : stars > 0
+                                    ? 'var(--success-soft)'
+                                    : 'var(--bg-canvas)',
+                              borderColor: isCur
+                                ? 'var(--ink-primary)'
+                                : isBoss
+                                  ? 'var(--accent-gold)'
+                                  : stars > 0
+                                    ? 'var(--success)'
+                                    : 'var(--border-subtle)',
+                              color: isCur
+                                ? 'var(--ink-on-accent)'
+                                : isBoss
+                                  ? 'var(--accent-gold)'
+                                  : 'var(--ink-primary)',
                             }}
                           >
-                            <div className="flex w-full items-center justify-between text-[10px] font-extrabold">
-                              <span
-                                style={{
-                                  color: isCur ? 'var(--accent-primary)' : 'var(--ink-primary)',
-                                }}
-                              >
-                                T{lv.form}-{lv.levelNumber}
-                              </span>
-                              <span
-                                className="inline-flex items-center gap-0.5 tabular-nums"
-                                style={{ color: 'var(--accent-gold)' }}
-                              >
-                                {stars > 0 && (
-                                  <>
-                                    <Star
-                                      className="h-2.5 w-2.5"
-                                      style={{ fill: 'var(--accent-gold)' }}
-                                      aria-hidden="true"
-                                    />
-                                    {stars}
-                                  </>
-                                )}
-                              </span>
-                            </div>
-                            <span
-                              className="mt-0.5 w-full truncate text-[10px] font-semibold"
-                              style={{ color: 'var(--ink-secondary)' }}
-                            >
-                              {lv.title}
+                            <span className="flex items-center gap-0.5 tabular-nums text-xs font-extrabold leading-none">
+                              {isBoss && <Crown className="h-2.5 w-2.5" aria-hidden="true" />}
+                              {lv.levelNumber}
+                            </span>
+                            <span className="mt-0.5 flex items-center gap-px" aria-hidden="true">
+                              {[1, 2, 3].map((s) => (
+                                <span
+                                  key={s}
+                                  className="h-1 w-1 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      s <= stars
+                                        ? isCur
+                                          ? 'var(--ink-on-accent)'
+                                          : 'var(--accent-gold)'
+                                        : isCur
+                                          ? 'color-mix(in srgb, var(--ink-on-accent) 35%, transparent)'
+                                          : 'var(--border-strong)',
+                                  }}
+                                />
+                              ))}
                             </span>
                           </button>
                         );
@@ -645,19 +739,39 @@ export function GameShell({
                   </div>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <div className="mt-4 flex flex-col items-center gap-2">
                   <button
                     type="button"
                     onClick={handleStartPlay}
-                    className="pill-cta min-h-[46px] px-7 py-2.5 text-sm font-extrabold cursor-pointer"
+                    className="pill-cta min-h-[48px] w-full max-w-xs px-7 py-2.5 text-sm font-extrabold cursor-pointer"
+                    style={{
+                      boxShadow: '0 4px 0 var(--game-btn-depth, var(--accent-primary-hover)), var(--shadow-sm)',
+                    }}
                   >
                     <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                     <span>
                       {showLevelPicker
                         ? `Sambung Tahap ${level.levelNumber}`
-                        : `MULA MAIN TAHAP ${level.levelNumber}!`}
+                        : `MULA MISI TAHAP ${level.levelNumber}`}
                     </span>
                   </button>
+                  <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                    Tekan{' '}
+                    <kbd
+                      className="rounded border px-1.5 py-0.5 font-extrabold"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-secondary)' }}
+                    >
+                      Space
+                    </kbd>{' '}
+                    atau{' '}
+                    <kbd
+                      className="rounded border px-1.5 py-0.5 font-extrabold"
+                      style={{ borderColor: 'var(--border-strong)', color: 'var(--ink-secondary)' }}
+                    >
+                      Enter
+                    </kbd>{' '}
+                    untuk mula pantas
+                  </span>
                 </div>
               </div>
             </div>
@@ -669,14 +783,16 @@ export function GameShell({
               className="absolute inset-0 z-20 flex flex-col items-center justify-center p-4 text-center"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 78%, transparent)',
+                touchAction: 'auto',
               }}
             >
               <div
-                className="max-w-xs rounded-2xl p-5"
+                className="max-w-xs rounded-[26px] border-2 p-5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
-                  border: '1px solid var(--border-strong)',
+                  borderColor: 'var(--border-strong)',
                   boxShadow: 'var(--shadow-md)',
+                  animation: 'arcade-pop 220ms cubic-bezier(0.2, 0.9, 0.25, 1.1)',
                 }}
               >
                 <h3
@@ -686,29 +802,25 @@ export function GameShell({
                   Permainan Dijeda
                 </h3>
                 <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  Tekan Sambung apabila bersedia untuk meneruskan misi KSSM ini.
+                  Tekan Sambung atau kekunci P apabila bersedia.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <button
                     type="button"
                     onClick={onTogglePause}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--accent-primary)',
-                      color: 'var(--ink-on-accent)',
-                    }}
+                    className="pill-cta min-h-[42px] px-5 py-2 text-xs font-extrabold cursor-pointer"
                   >
-                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                     <span>Sambung</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleRestartDirect}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-extrabold transition-colors cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-muted)',
                       color: 'var(--ink-primary)',
-                      border: '1px solid var(--border-subtle)',
+                      borderColor: 'var(--border-subtle)',
                     }}
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -719,28 +831,30 @@ export function GameShell({
             </div>
           )}
 
-          {/* Inline Science Gate Quiz Overlay */}
+          {/* Inline Science Gate Quiz Modal */}
           {activeGate && (
             <div
               role="dialog"
               aria-modal="true"
               aria-label="Pintu Kuiz Sains"
-              className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
+              className="absolute inset-0 z-30 flex flex-col items-center overflow-y-auto p-3 sm:p-5"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--game-space) 82%, transparent)',
+                touchAction: 'auto',
               }}
             >
               <div
-                className="w-full max-w-lg rounded-2xl p-4 sm:p-5"
+                className="my-auto w-full max-w-lg rounded-[26px] border-2 p-4 sm:p-5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
-                  border: '2px solid var(--accent-primary)',
+                  borderColor: 'var(--accent-primary)',
                   boxShadow: 'var(--shadow-md)',
+                  animation: 'arcade-pop 240ms cubic-bezier(0.2, 0.9, 0.25, 1.1)',
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
                       color: 'var(--accent-primary)',
@@ -752,7 +866,7 @@ export function GameShell({
                   <div className="flex items-center gap-2">
                     <ReadAloudButton text={activeGate.prompt} compact />
                     <span
-                      className="text-xs font-semibold uppercase"
+                      className="text-xs font-bold uppercase"
                       style={{ color: 'var(--ink-muted)' }}
                     >
                       {activeGate.chapterId}
@@ -761,34 +875,40 @@ export function GameShell({
                 </div>
 
                 <h3
-                  className="mt-3 text-sm sm:text-base font-bold leading-snug"
+                  className="mt-3 text-sm font-extrabold leading-snug sm:text-base"
                   style={{ color: 'var(--ink-primary)' }}
                 >
                   {activeGate.prompt}
                 </h3>
                 {dlpMode && activeGate.promptEn && (
-                  <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  <p className="mt-1 text-xs italic" style={{ color: 'var(--ink-muted)' }}>
                     {activeGate.promptEn}
                   </p>
                 )}
 
-                <div className="mt-3 grid gap-2">
+                <div className="mt-3.5 grid gap-2">
                   {activeGate.options.map((opt, idx) => {
                     const isPicked = selectedOption === idx;
                     const isRight = idx === activeGate.correctIndex;
-                    let bg = 'var(--bg-elevated)';
-                    let borderColor = 'var(--border-subtle)';
+                    let bg = 'var(--bg-canvas)';
+                    let borderColor = 'var(--border-strong)';
                     let textColor = 'var(--ink-primary)';
+                    let badgeBg = 'var(--bg-mint)';
+                    let badgeColor = 'var(--accent-primary)';
 
                     if (selectedOption !== null) {
                       if (isRight) {
                         bg = 'var(--success-soft)';
                         borderColor = 'var(--success)';
                         textColor = 'var(--success)';
+                        badgeBg = 'var(--success)';
+                        badgeColor = 'var(--ink-on-accent)';
                       } else if (isPicked && !isRight) {
                         bg = 'var(--danger-soft)';
                         borderColor = 'var(--danger)';
                         textColor = 'var(--danger)';
+                        badgeBg = 'var(--danger)';
+                        badgeColor = 'var(--ink-on-accent)';
                       }
                     }
 
@@ -798,41 +918,52 @@ export function GameShell({
                         type="button"
                         disabled={selectedOption !== null}
                         onClick={() => handleSelectOption(idx)}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:cursor-default"
+                        className="flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left text-xs font-bold transition-transform transition-colors cursor-pointer disabled:cursor-default sm:text-sm"
                         style={{
                           backgroundColor: bg,
-                          border: `1.5px solid ${borderColor}`,
+                          borderColor,
                           color: textColor,
+                          boxShadow:
+                            selectedOption === null ? '0 3px 0 var(--border-subtle)' : 'none',
                         }}
                       >
                         <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-extrabold"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
                           style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            color: textColor,
-                            border: '1px solid var(--border-subtle)',
+                            backgroundColor: badgeBg,
+                            color: badgeColor,
                           }}
                         >
                           {String.fromCharCode(65 + idx)}
                         </span>
                         <span className="min-w-0 flex-1">{opt}</span>
+                        <span
+                          className="hidden shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:inline-block"
+                          style={{ color: 'var(--ink-muted)' }}
+                        >
+                          {idx + 1}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
-                {selectedOption !== null && (
+                {selectedOption === null ? (
+                  <p className="mt-2.5 text-center text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                    Papan kekunci: tekan 1 - {activeGate.options.length} untuk memilih jawapan
+                  </p>
+                ) : (
                   <div
-                    className="mt-3 rounded-xl p-3 text-xs leading-relaxed"
+                    className="mt-3.5 rounded-2xl p-3 text-xs leading-relaxed"
                     style={{
                       backgroundColor: isAnswerCorrect
                         ? 'var(--success-soft)'
                         : 'var(--danger-soft)',
-                      border: `1px solid ${isAnswerCorrect ? 'var(--success)' : 'var(--danger)'}`,
+                      border: `1.5px solid ${isAnswerCorrect ? 'var(--success)' : 'var(--danger)'}`,
                       color: 'var(--ink-primary)',
                     }}
                   >
-                    <div className="flex items-center gap-1.5 font-bold">
+                    <div className="flex items-center gap-1.5 font-extrabold">
                       {isAnswerCorrect ? (
                         <>
                           <CheckCircle2
@@ -859,13 +990,9 @@ export function GameShell({
                     <button
                       type="button"
                       onClick={handleContinueGate}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition-colors cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--accent-primary)',
-                        color: 'var(--ink-on-accent)',
-                      }}
+                      className="pill-cta mt-2.5 px-5 py-2 text-xs font-extrabold cursor-pointer"
                     >
-                      <span>Teruskan Permainan</span>
+                      <span>Teruskan (Enter)</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
@@ -874,128 +1001,121 @@ export function GameShell({
             </div>
           )}
 
-          {/* End-of-Level Modal */}
+          {/* Victory / Retry Modal */}
           {result && (
             <div
               role="dialog"
               aria-modal="true"
               aria-label={result.won ? 'Tahap Selesai' : 'Cuba Lagi'}
-              className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
+              className="absolute inset-0 z-40 flex flex-col items-center overflow-y-auto p-3 sm:p-5"
               style={{
                 backgroundColor: 'color-mix(in srgb, var(--game-space) 84%, transparent)',
+                touchAction: 'auto',
               }}
             >
               <div
-                className="w-full max-w-md rounded-2xl p-5 text-center"
+                className="my-auto relative w-full max-w-md overflow-hidden rounded-[28px] border-2 p-5 text-center"
                 style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  border: `2px solid ${result.won ? 'var(--success)' : 'var(--accent-gold)'}`,
+                  background: result.won
+                    ? 'radial-gradient(circle at 50% 0%, var(--accent-gold-soft) 0%, transparent 55%), var(--bg-surface)'
+                    : 'var(--bg-surface)',
+                  borderColor: result.won ? 'var(--success)' : 'var(--accent-gold)',
                   boxShadow: 'var(--shadow-md)',
+                  animation: 'arcade-pop 280ms cubic-bezier(0.2, 0.9, 0.25, 1.15)',
                 }}
               >
-                <div className="flex justify-center gap-2">
+                {/* Bouncy Star-Burst Entrance */}
+                <div className="flex justify-center gap-2.5 py-1">
                   {[1, 2, 3].map((idx) => {
                     const filled = result.won && idx <= result.stars;
                     return (
-                      <Star
+                      <div
                         key={idx}
-                        className="h-8 w-8 transition-transform"
                         style={{
-                          color: filled ? 'var(--accent-gold)' : 'var(--ink-muted)',
-                          fill: filled ? 'var(--accent-gold)' : 'transparent',
+                          animation: filled
+                            ? `star-burst 420ms cubic-bezier(0.2, 0.9, 0.25, 1.3) ${(idx - 1) * 90}ms both`
+                            : undefined,
                         }}
-                        aria-hidden="true"
-                      />
+                      >
+                        <Star
+                          className={idx === 2 ? 'h-11 w-11 -translate-y-1' : 'h-9 w-9'}
+                          style={{
+                            color: filled ? 'var(--accent-gold)' : 'var(--border-strong)',
+                            fill: filled ? 'var(--game-gold)' : 'transparent',
+                          }}
+                          aria-hidden="true"
+                        />
+                      </div>
                     );
                   })}
                 </div>
 
                 <h3
-                  className="mt-2 text-xl font-extrabold"
+                  className="mt-1 text-xl font-extrabold"
                   style={{ color: 'var(--ink-primary)' }}
                 >
-                  {result.won ? 'Tahniah! Misi Berjaya!' : 'Cuba Lagi!'}
+                  {result.won ? 'Tahniah! Misi Berjaya!' : 'Hampir Berjaya! Cuba Lagi!'}
                 </h3>
-                <p className="mt-0.5 text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-                  {game.title} | Tahap {result.levelNumber}: {level.title}
+                <p className="mt-0.5 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                  {game.title} · Tahap {result.levelNumber}: {level.title}
                 </p>
 
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                {/* Tactile Reward Capsules */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <div
-                    className="rounded-xl p-2"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold tabular-nums"
                     style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-muted)',
+                      color: 'var(--ink-primary)',
                     }}
                   >
-                    <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-                      Skor
-                    </div>
-                    <div
-                      className="text-base font-extrabold tabular-nums"
-                      style={{ color: 'var(--ink-primary)' }}
-                    >
-                      {result.score}
-                    </div>
+                    <Trophy className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} aria-hidden="true" />
+                    <span>Skor {result.score}</span>
                   </div>
                   <div
-                    className="rounded-xl p-2"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold tabular-nums"
                     style={{
                       backgroundColor: 'var(--accent-primary-soft)',
-                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--accent-primary)',
                     }}
                   >
-                    <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-primary)' }}>
-                      XP Diperoleh
-                    </div>
-                    <div
-                      className="text-base font-extrabold tabular-nums"
-                      style={{ color: 'var(--accent-primary)' }}
-                    >
-                      +{reward?.xp ?? 5}
-                    </div>
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>+{reward?.xp ?? 5} XP</span>
                   </div>
                   <div
-                    className="rounded-xl p-2"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold tabular-nums"
                     style={{
                       backgroundColor: 'var(--accent-gold-soft)',
-                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--accent-gold)',
                     }}
                   >
-                    <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-gold)' }}>
-                      Syiling
-                    </div>
-                    <div
-                      className="text-base font-extrabold tabular-nums"
-                      style={{ color: 'var(--accent-gold)' }}
-                    >
-                      +{reward?.coins ?? 2}
-                    </div>
+                    <Star className="h-3.5 w-3.5" style={{ fill: 'var(--accent-gold)' }} aria-hidden="true" />
+                    <span>+{reward?.coins ?? 2} Syiling</span>
                   </div>
                 </div>
 
                 {result.totalQuestions > 0 && (
-                  <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  <p className="mt-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                     Kuiz Sains Tepat: {result.correctAnswers}/{result.totalQuestions}
                   </p>
                 )}
 
+                {/* Crisp Fakta Emas KSSM Callout */}
                 <div
-                  className="mt-3 rounded-xl p-3 text-left text-xs leading-relaxed"
+                  className="mt-3.5 rounded-2xl px-4 py-3 text-left text-xs leading-relaxed"
                   style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--ink-secondary)',
+                    backgroundColor: 'var(--accent-gold-soft)',
+                    color: 'var(--ink-primary)',
                   }}
                 >
                   <div
-                    className="flex items-center gap-1.5 font-bold"
-                    style={{ color: 'var(--accent-primary)' }}
+                    className="flex items-center gap-1.5 font-extrabold"
+                    style={{ color: 'var(--accent-gold)' }}
                   >
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Fakta Sains Dikumpul</span>
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Fakta Emas KSSM</span>
                   </div>
-                  <p className="mt-1">{level.scienceTakeaway}</p>
+                  <p className="mt-1 font-medium">{level.scienceTakeaway}</p>
                 </div>
 
                 {showDiffPicker && (
@@ -1008,7 +1128,7 @@ export function GameShell({
                           setShowDiffPicker(false);
                           onChangeDifficulty(d);
                         }}
-                        className="rounded-full px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
+                        className="rounded-full border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer"
                         style={{
                           backgroundColor:
                             result.difficulty === d
@@ -1018,7 +1138,7 @@ export function GameShell({
                             result.difficulty === d
                               ? 'var(--ink-on-accent)'
                               : 'var(--ink-primary)',
-                          border: '1px solid var(--border-subtle)',
+                          borderColor: 'var(--border-subtle)',
                         }}
                       >
                         {DIFFICULTY_CONFIGS[d].label}
@@ -1035,26 +1155,47 @@ export function GameShell({
                         hasAutoDismissedForSession.current = true;
                         onNextLevel();
                       }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition-colors cursor-pointer"
+                      className="pill-cta min-h-[42px] px-5 py-2 text-xs font-extrabold cursor-pointer"
                       style={{
-                        backgroundColor: 'var(--accent-primary)',
-                        color: 'var(--ink-on-accent)',
+                        boxShadow: '0 3px 0 var(--game-btn-depth, var(--accent-primary-hover))',
                       }}
                     >
-                      <span>Level Seterusnya</span>
+                      <span>Tahap Seterusnya</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {result.won && result.difficulty !== 'sukar' && (
+                    <button
+                      type="button"
+                      onClick={handleTryHardMode}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-extrabold transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--theme-f3-soft)',
+                        color: 'var(--theme-f3)',
+                        borderColor: 'var(--theme-f3)',
+                      }}
+                    >
+                      <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Cuba Mod Sukar</span>
                     </button>
                   )}
 
                   <button
                     type="button"
                     onClick={handleRestartDirect}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: result.won ? 'var(--bg-muted)' : 'var(--accent-primary)',
-                      color: result.won ? 'var(--ink-primary)' : 'var(--ink-on-accent)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
+                    className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                      result.won ? 'border' : 'pill-cta'
+                    }`}
+                    style={
+                      result.won
+                        ? {
+                            backgroundColor: 'var(--bg-muted)',
+                            color: 'var(--ink-primary)',
+                            borderColor: 'var(--border-subtle)',
+                          }
+                        : undefined
+                    }
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     <span>Main Semula</span>
@@ -1063,11 +1204,11 @@ export function GameShell({
                   <button
                     type="button"
                     onClick={() => setShowDiffPicker((v) => !v)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer"
                     style={{
-                      backgroundColor: 'var(--bg-muted)',
+                      backgroundColor: 'var(--bg-canvas)',
                       color: 'var(--ink-primary)',
-                      border: '1px solid var(--border-subtle)',
+                      borderColor: 'var(--border-subtle)',
                     }}
                   >
                     <span>Tukar Mod</span>
@@ -1075,11 +1216,10 @@ export function GameShell({
 
                   <Link
                     to={`/bab/${primaryChapterId}`}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition-colors"
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition-colors"
                     style={{
                       backgroundColor: 'var(--accent-bot-soft)',
                       color: 'var(--accent-bot-ink)',
-                      border: '1px solid var(--border-subtle)',
                     }}
                   >
                     <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1092,18 +1232,23 @@ export function GameShell({
         </div>
       </div>
 
-      {/* Compact Single-Strip Controls & Mission Footer */}
+      {/* Compact Capsule Controls & Mission Footer */}
       <div
-        className="flex flex-col gap-2 px-3 py-2 sm:px-4"
+        className="flex flex-col gap-2 rounded-2xl border px-3.5 py-2.5 sm:rounded-full sm:px-5"
         style={{
           backgroundColor: 'var(--game-panel)',
-          borderTop: '1px solid var(--game-panel-border)',
+          borderColor: 'var(--game-panel-border)',
         }}
       >
-        {controlsBar && <div className="flex flex-wrap items-center justify-between gap-2">{controlsBar}</div>}
+        {controlsBar && (
+          <div className="flex flex-wrap items-center justify-between gap-2">{controlsBar}</div>
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] font-medium"
+          style={{ color: 'var(--ink-muted)' }}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <span className="truncate">
               <strong style={{ color: 'var(--ink-primary)' }}>Misi:</strong>{' '}
               {level.scienceBrief}
@@ -1118,7 +1263,7 @@ export function GameShell({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3 w-3" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
               <span>{game.timingLabel}</span>

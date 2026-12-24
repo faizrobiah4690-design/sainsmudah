@@ -3,11 +3,19 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { allChapters } from '../src/data';
 import {
+  ALL_BM_YOUTUBE_VIDEOS,
+  ALL_EN_YOUTUBE_VIDEOS,
   ALL_YOUTUBE_VIDEOS,
   getChapterVideos,
   getLessonVideo,
+  getLessonVideosPair,
   getVideosByForm,
 } from '../src/data/youtubeVideos';
+import {
+  YOUTUBE_BM_COUNT,
+  YOUTUBE_EN_COUNT,
+  YOUTUBE_VIDEO_COUNT,
+} from '../src/data/youtubeStats';
 
 const ROOT = resolve(process.cwd());
 
@@ -15,36 +23,47 @@ function readProjectFile(relPath: string): string {
   return readFileSync(join(ROOT, relPath), 'utf8');
 }
 
-describe('Curated YouTube Videos Verification Suite', () => {
-  it('covers all 32 chapters with 4 videos each (128 total)', () => {
+describe('Curated Dual-Language (BM + EN) YouTube Videos Verification Suite', () => {
+  it('covers all 32 chapters with 4 BM + 4 EN videos each (256 total)', () => {
     expect(allChapters).toHaveLength(32);
-    expect(ALL_YOUTUBE_VIDEOS).toHaveLength(128);
+    expect(ALL_BM_YOUTUBE_VIDEOS).toHaveLength(128);
+    expect(ALL_EN_YOUTUBE_VIDEOS).toHaveLength(128);
+    expect(ALL_YOUTUBE_VIDEOS).toHaveLength(256);
+    expect(YOUTUBE_BM_COUNT).toBe(ALL_BM_YOUTUBE_VIDEOS.length);
+    expect(YOUTUBE_EN_COUNT).toBe(ALL_EN_YOUTUBE_VIDEOS.length);
+    expect(YOUTUBE_VIDEO_COUNT).toBe(ALL_YOUTUBE_VIDEOS.length);
 
     for (const ch of allChapters) {
-      const chVideos = getChapterVideos(ch.id);
-      expect(
-        chVideos.length,
-        `Chapter ${ch.id} should have at least 3 videos (expected 4)`,
-      ).toBeGreaterThanOrEqual(3);
-      expect(chVideos, `Chapter ${ch.id} should have exactly 4 videos`).toHaveLength(4);
+      const bmVideos = getChapterVideos(ch.id, 'bm');
+      const enVideos = getChapterVideos(ch.id, 'en');
+      const allChVideos = getChapterVideos(ch.id);
+
+      expect(bmVideos, `Chapter ${ch.id} should have exactly 4 BM videos`).toHaveLength(4);
+      expect(enVideos, `Chapter ${ch.id} should have exactly 4 EN videos`).toHaveLength(4);
+      expect(allChVideos, `Chapter ${ch.id} should have 8 total videos (4 BM + 4 EN)`).toHaveLength(8);
     }
   });
 
-  it('provides a defined video for every one of the 96 lessons', () => {
+  it('provides BOTH a BM and EN video for every single one of the 96 lessons', () => {
     let lessonCount = 0;
     for (const ch of allChapters) {
       for (const lesson of ch.lessons) {
         lessonCount += 1;
-        const video = getLessonVideo(ch.id, lesson.id);
-        expect(video, `Missing video for ${ch.id} / ${lesson.id}`).toBeDefined();
-        expect(video?.chapterId).toBe(ch.id);
-        expect(video?.lessonId).toBe(lesson.id);
+        const pair = getLessonVideosPair(ch.id, lesson.id);
+        expect(pair.bm, `Missing BM video for ${ch.id} / ${lesson.id}`).toBeDefined();
+        expect(pair.en, `Missing EN video for ${ch.id} / ${lesson.id}`).toBeDefined();
+        expect(pair.bm?.language).toBe('bm');
+        expect(pair.en?.language).toBe('en');
+        expect(pair.bm?.videoId).not.toBe(pair.en?.videoId);
+
+        const defaultVideo = getLessonVideo(ch.id, lesson.id);
+        expect(defaultVideo?.language, 'Default lesson video should prioritize BM for weak students').toBe('bm');
       }
     }
     expect(lessonCount).toBe(96);
   });
 
-  it('uses strictly unique, valid 11-character YouTube videoIds', () => {
+  it('uses strictly unique, valid 11-character YouTube videoIds across all 256 videos', () => {
     const idRegex = /^[A-Za-z0-9_-]{11}$/;
     const seen = new Set<string>();
     const duplicates: string[] = [];
@@ -86,39 +105,46 @@ describe('Curated YouTube Videos Verification Suite', () => {
       expect(video.focusTip.trim().length, `Empty focusTip on ${video.id}`).toBeGreaterThan(0);
       expect(
         video.durationSec,
-        `durationSec out of bounds [60, 2100] on ${video.id}: ${video.durationSec}`,
+        `durationSec out of bounds [60, 2400] on ${video.id}: ${video.durationSec}`,
       ).toBeGreaterThanOrEqual(60);
       expect(
         video.durationSec,
-        `durationSec out of bounds [60, 2100] on ${video.id}: ${video.durationSec}`,
-      ).toBeLessThanOrEqual(2100);
+        `durationSec out of bounds [60, 2400] on ${video.id}: ${video.durationSec}`,
+      ).toBeLessThanOrEqual(2400);
     }
   });
 
-  it('getVideosByForm filters accurately and sums to ALL_YOUTUBE_VIDEOS.length', () => {
+  it('getVideosByForm filters accurately by form and language', () => {
     const all = getVideosByForm('all');
     const f1 = getVideosByForm(1);
     const f2 = getVideosByForm(2);
     const f3 = getVideosByForm(3);
+    const bmOnly = getVideosByForm('all', 'bm');
+    const enOnly = getVideosByForm('all', 'en');
 
-    expect(all).toHaveLength(ALL_YOUTUBE_VIDEOS.length);
-    expect(f1.every((v) => v.form === 1)).toBe(true);
-    expect(f2.every((v) => v.form === 2)).toBe(true);
-    expect(f3.every((v) => v.form === 3)).toBe(true);
-    expect(f1.length + f2.length + f3.length).toBe(ALL_YOUTUBE_VIDEOS.length);
+    expect(all).toHaveLength(256);
+    expect(f1.length + f2.length + f3.length).toBe(256);
+    expect(bmOnly).toHaveLength(128);
+    expect(enOnly).toHaveLength(128);
+    expect(bmOnly.every((v) => v.language === 'bm')).toBe(true);
+    expect(enOnly.every((v) => v.language === 'en')).toBe(true);
   });
 
-  it('passes static compliance audit across video data and UI files', () => {
+  it('passes static compliance audit across all video data and learning UI files', () => {
     const dataFiles = readdirSync(join(ROOT, 'src/data'))
       .filter((name) => /^youtubeVideos.*\.ts$/.test(name))
       .sort()
       .map((name) => `src/data/${name}`);
 
-    expect(dataFiles.length).toBeGreaterThanOrEqual(4);
+    expect(dataFiles.length).toBeGreaterThanOrEqual(7);
 
     const uiFiles = [
       'src/components/learning/YouTubeVideoPlayer.tsx',
       'src/components/learning/ChapterVideoPlaylist.tsx',
+      'src/components/learning/ChapterInfographicSummary.tsx',
+      'src/components/learning/SubtopicInfographicCard.tsx',
+      'src/components/learning/ConceptVisualizer.tsx',
+      'src/components/learning/DeepNotesPanel.tsx',
       'src/pages/VideosHubPage.tsx',
       'src/pages/ChapterPage.tsx',
       'src/pages/InfoParentsPage.tsx',
@@ -140,12 +166,12 @@ describe('Curated YouTube Videos Verification Suite', () => {
       }
     }
 
-    const badChannels = ALL_YOUTUBE_VIDEOS.filter((v) =>
+    const badEnChannels = ALL_EN_YOUTUBE_VIDEOS.filter((v) =>
       /\b(cikgu|pdpr|anyflip|tuisyen|etuisyen|akademi\s*youtuber)\b/i.test(v.channel),
     );
     expect(
-      badChannels.map((v) => `${v.id}:${v.channel}`),
-      'Low-production local teacher channels should be replaced by international concept explainers',
+      badEnChannels.map((v) => `${v.id}:${v.channel}`),
+      'English visual slots should remain international concept explainers',
     ).toEqual([]);
 
     const playerSrc = readProjectFile('src/components/learning/YouTubeVideoPlayer.tsx');

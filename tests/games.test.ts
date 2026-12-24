@@ -2,6 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { allChapters } from '../src/data';
+import { ALL_YOUTUBE_VIDEOS } from '../src/data/youtubeVideos';
+import { YOUTUBE_VIDEO_COUNT } from '../src/data/youtubeStats';
+import { importWithRetry, isChunkLoadError } from '../src/lib/lazyWithRetry';
 import {
   GAMES_CATALOG,
   getGameById,
@@ -16,7 +19,22 @@ import {
   stepProbePhysics,
 } from '../src/games/engines/OrbitSlingshotGame';
 import { getClassificationWave, getLevelQuestions } from '../src/games/core/scienceFeed';
-import { DIFFICULTY_CONFIGS } from '../src/games/types';
+import {
+  addFever,
+  addTrauma,
+  createAmbientField,
+  createJuiceState,
+  createSquash,
+  impulseSquash,
+  spawnPopup,
+  stepJuice,
+  stepSquash,
+  triggerHitstop,
+  triggerScreenFlash,
+} from '../src/games/core/juice';
+import { ParticlePool } from '../src/games/core/particlePool';
+import type { BiomeParticleKind } from '../src/games/core/palette';
+import { DIFFICULTY_CONFIGS, type GameLevelSpec } from '../src/games/types';
 import {
   createDefaultProgress,
   exportProgressJson,
@@ -498,6 +516,251 @@ describe('SainsMudah Arcade Games Suite', () => {
       }
 
       expect(issues, `Game engine contract issues:\n${issues.join('\n')}`).toEqual([]);
+    });
+  });
+
+  describe('Core Engine Primitives & 32-Chapter Classification Coverage', () => {
+    it('provides a direct CLASSIFICATION_WAVES entry for every single one of the 32 KSSM chapters', () => {
+      const all32 = [
+        ...Array.from({ length: 9 }, (_, i) => `f1-${i + 1}`),
+        ...Array.from({ length: 13 }, (_, i) => `f2-${i + 1}`),
+        ...Array.from({ length: 10 }, (_, i) => `f3-${i + 1}`),
+      ];
+
+      expect(all32).toHaveLength(32);
+
+      for (const chId of all32) {
+        const mockLevel: GameLevelSpec = {
+          levelNumber: 1,
+          title: `Uji ${chId}`,
+          topic: chId,
+          chapterIds: [chId],
+          form: chId.startsWith('f1-') ? 1 : chId.startsWith('f2-') ? 2 : 3,
+          scienceBrief: 'Ujian liputan gelombang.',
+          formulaHint: 'KSSM',
+          scienceTakeaway: 'Liputan penuh.',
+          biomeKey: 'meadow',
+          seed: 7,
+          targetScore: 100,
+          waveOrHazardCount: 4,
+        };
+
+        const wave = getClassificationWave(mockLevel, 0);
+        expect(
+          wave.chapterId,
+          `Chapter "${chId}" must have a direct CLASSIFICATION_WAVES match (not fallback to "${wave.chapterId}")`,
+        ).toBe(chId);
+        expect(wave.correctItems.length, `${chId} needs >= 4 correctItems`).toBeGreaterThanOrEqual(4);
+        expect(wave.wrongItems.length, `${chId} needs >= 4 wrongItems`).toBeGreaterThanOrEqual(4);
+        expect(wave.explanation.trim().length, `${chId} needs explanation`).toBeGreaterThan(10);
+        expect(wave.prompt.includes('\u2014')).toBe(false);
+        expect(wave.explanation.includes('\u2014')).toBe(false);
+      }
+    });
+
+    it('juice.ts handles hitstop freeze while still decaying trauma, flash, and popups', () => {
+      const state = createJuiceState();
+      addTrauma(state, 1.5);
+      expect(state.trauma).toBe(1);
+
+      triggerScreenFlash(state, 'gold', 0.4);
+      spawnPopup(state, 120, 200, '+100', 'gold', 1.2, 0.5);
+      triggerHitstop(state, 0.08);
+
+      // Frame 1 during hitstop: returns true (sim frozen), still decays visuals
+      const frozen1 = stepJuice(state, 0.04, 12);
+      expect(frozen1).toBe(true);
+      expect(state.hitstop).toBeCloseTo(0.04, 4);
+      expect(state.trauma).toBeLessThan(1);
+      expect(state.flashAlpha).toBeLessThan(0.4);
+      expect(state.popups[0].y).toBeLessThan(200);
+
+      // Frame 2 expires hitstop
+      const frozen2 = stepJuice(state, 0.05, 12);
+      expect(frozen2).toBe(true);
+      expect(state.hitstop).toBe(0);
+
+      // Frame 3 resumes normal simulation
+      const frozen3 = stepJuice(state, 0.04, 12);
+      expect(frozen3).toBe(false);
+
+      // Decaying further drains trauma, flash, and popups completely
+      for (let i = 0; i < 40; i += 1) {
+        stepJuice(state, 0.04, 12);
+      }
+      expect(state.trauma).toBe(0);
+      expect(state.shakeX).toBe(0);
+      expect(state.shakeY).toBe(0);
+      expect(state.flashAlpha).toBe(0);
+      expect(state.popups).toHaveLength(0);
+    });
+
+    it('juice.ts activates Fever at 100 and counts down timer cleanly', () => {
+      const state = createJuiceState();
+      expect(addFever(state, 60, 2.0)).toBe(false);
+      expect(state.feverActive).toBe(false);
+      expect(state.fever).toBe(60);
+
+      // Crossing 100 activates Fever and returns true once
+      expect(addFever(state, 50, 2.0)).toBe(true);
+      expect(state.feverActive).toBe(true);
+      expect(state.fever).toBe(100);
+      expect(state.feverTimer).toBeCloseTo(2.0, 4);
+
+      // Subsequent adds while active return false and extend timer slightly
+      expect(addFever(state, 25, 2.0)).toBe(false);
+      expect(state.feverTimer).toBeGreaterThan(2.0);
+
+      // Advance past duration
+      for (let i = 0; i < 100; i += 1) {
+        stepJuice(state, 0.04);
+      }
+      expect(state.feverActive).toBe(false);
+      expect(state.feverTimer).toBe(0);
+      expect(state.fever).toBe(0);
+    });
+
+    it('juice.ts squash spring converges back to (1, 1) and ambient field supports all 6 particle kinds', () => {
+      const spring = createSquash();
+      impulseSquash(spring, 1.35, 0.72);
+      expect(spring.scaleX).toBeCloseTo(1.35, 4);
+      expect(spring.scaleY).toBeCloseTo(0.72, 4);
+
+      for (let i = 0; i < 120; i += 1) {
+        stepSquash(spring, 1 / 60);
+      }
+      expect(spring.scaleX).toBeCloseTo(1, 2);
+      expect(spring.scaleY).toBeCloseTo(1, 2);
+
+      const kinds: BiomeParticleKind[] = ['pollen', 'bubble', 'spark', 'star', 'ember', 'spore'];
+      for (const kind of kinds) {
+        const field = createAmbientField(800, 480, kind, 'gold', 18);
+        expect(field.kind).toBe(kind);
+        expect(field.particles).toHaveLength(18);
+        for (const p of field.particles) {
+          expect(p.x).toBeGreaterThanOrEqual(0);
+          expect(p.x).toBeLessThanOrEqual(800);
+          expect(p.y).toBeGreaterThanOrEqual(0);
+          expect(p.y).toBeLessThanOrEqual(480);
+          expect(p.r).toBeGreaterThan(0);
+        }
+      }
+    });
+
+    it('ParticlePool supports ring, confetti, shapes, drag, and 128-slot ring-buffer recycling safely', () => {
+      const pool = new ParticlePool();
+
+      pool.ring(400, 240, 'gold', 56, 0.4);
+      pool.confetti(400, 200, ['gold', 'cyan', 'emerald'], 20);
+      pool.burst(200, 180, 'crimson', 12, 160, 180, 5, 0.5, 'spark', 0.15);
+      pool.spawn(100, 100, 40, -20, 'violet', 6, 0.6, 90, 'star', 0.2);
+
+      // Flood far beyond 128 slots to exercise circular wrap-around
+      for (let i = 0; i < 420; i += 1) {
+        pool.spawn(
+          (i * 17) % 800,
+          (i * 29) % 480,
+          (i % 2 === 0 ? 1 : -1) * 50,
+          -40,
+          'gold',
+          4,
+          0.35,
+          200,
+          i % 3 === 0 ? 'square' : 'circle',
+          0.1,
+        );
+      }
+
+      // Advance simulation safely with no throws or NaN
+      for (let step = 0; step < 30; step += 1) {
+        pool.update(1 / 60);
+      }
+
+      // Drawing with a minimal mock 2D context should succeed cleanly
+      const noop = () => {};
+      const mockCtx = {
+        globalAlpha: 1,
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        lineCap: 'butt',
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        arc: noop,
+        fill: noop,
+        stroke: noop,
+        fillRect: noop,
+      } as unknown as CanvasRenderingContext2D;
+
+      expect(() => pool.draw(mockCtx, 0, 0)).not.toThrow();
+      pool.clear();
+      expect(() => pool.draw(mockCtx, 0, 0)).not.toThrow();
+    });
+  });
+
+  describe('Reliability, Lazy Chunk Retry & Overlay Pause Guards', () => {
+    it('importWithRetry retries transient failures and succeeds, or throws after max retries', async () => {
+      let attempts = 0;
+      const value = await importWithRetry(async () => {
+        attempts += 1;
+        if (attempts < 3) {
+          throw new Error('Failed to fetch dynamically imported module: chunk.js');
+        }
+        return 'ok';
+      }, 2, 1);
+      expect(value).toBe('ok');
+      expect(attempts).toBe(3);
+
+      let failCount = 0;
+      await expect(
+        importWithRetry(async () => {
+          failCount += 1;
+          throw new Error('Network down');
+        }, 1, 1),
+      ).rejects.toThrow('Network down');
+      expect(failCount).toBe(2);
+
+      expect(isChunkLoadError(new Error('Failed to fetch dynamically imported module: x.js'))).toBe(true);
+      expect(isChunkLoadError(new Error('Regular runtime error'))).toBe(false);
+    });
+
+    it('GameRegistry exports preloadGame and creates fresh retryable lazy loaders (no permanent rejection cache)', () => {
+      const regSrc = readFileSync(join(GAMES_DIR, 'GameRegistry.tsx'), 'utf8');
+      expect(regSrc).toContain('export function preloadGame');
+      expect(regSrc).toContain('importWithRetry');
+      expect(regSrc).toContain('retryNonce');
+      expect(regSrc).not.toContain('const LAZY_GAMES');
+    });
+
+    it('all 7 game engines wire onOverlayChange and include overlayOpen in useGameCanvas paused guard', () => {
+      const engineFiles = collectFilesRecursive(ENGINES_DIR, ['.tsx']);
+      expect(engineFiles).toHaveLength(7);
+
+      for (const filePath of engineFiles) {
+        const relPath = relative(ROOT_DIR, filePath).replace(/\\/g, '/');
+        const content = readFileSync(filePath, 'utf8');
+        expect(content, `${relPath} must pass onOverlayChange to GameShell`).toContain(
+          'onOverlayChange={setOverlayOpen}',
+        );
+        expect(content, `${relPath} must guard useGameCanvas with overlayOpen`).toMatch(
+          /paused:\s*paused\s*\|\|\s*overlayOpen\s*\|\|/,
+        );
+        expect(content, `${relPath} must call unlockAudio()`).toContain('unlockAudio()');
+      }
+
+      // PrismaLazerGame must never wipe the board when toggling relaxMode (0.75x)
+      const prismaSrc = readFileSync(join(ENGINES_DIR, 'PrismaLazerGame.tsx'), 'utf8');
+      expect(prismaSrc).not.toMatch(/playLevelStart\(\);\s*\},\s*\[[^\]]*relaxMode[^\]]*\]/);
+    });
+
+    it('keeps lightweight YOUTUBE_VIDEO_COUNT synchronized with ALL_YOUTUBE_VIDEOS.length', () => {
+      expect(YOUTUBE_VIDEO_COUNT).toBe(ALL_YOUTUBE_VIDEOS.length);
     });
   });
 });

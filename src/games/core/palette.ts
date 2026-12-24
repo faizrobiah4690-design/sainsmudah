@@ -1,3 +1,11 @@
+export type BiomeParticleKind =
+  | 'pollen'
+  | 'bubble'
+  | 'spark'
+  | 'star'
+  | 'ember'
+  | 'spore';
+
 export interface GamePalette {
   sky: string;
   skyBottom: string;
@@ -13,6 +21,11 @@ export interface GamePalette {
   ink: string;
   panel: string;
   panelBorder: string;
+  dangerLane: string;
+  fever: string;
+  mintGlow: string;
+  bezelBg: string;
+  bezelRim: string;
   bgCanvas: string;
   bgSurface: string;
   bgElevated: string;
@@ -38,6 +51,14 @@ export interface BiomeColors {
   hazard: string;
 }
 
+export interface BiomeAtmosphere {
+  skyTop: string;
+  skyMid: string;
+  skyBottom: string;
+  particleKind: BiomeParticleKind;
+  particleColor: string;
+}
+
 const FALLBACK_PALETTE: GamePalette = {
   sky: 'deepskyblue',
   skyBottom: 'aliceblue',
@@ -53,6 +74,11 @@ const FALLBACK_PALETTE: GamePalette = {
   ink: 'darkslategray',
   panel: 'mintcream',
   panelBorder: 'mediumaquamarine',
+  dangerLane: 'rgba(214, 40, 57, 0.24)',
+  fever: 'orange',
+  mintGlow: 'rgba(0, 184, 107, 0.28)',
+  bezelBg: 'darkslategray',
+  bezelRim: 'seagreen',
   bgCanvas: 'white',
   bgSurface: 'white',
   bgElevated: 'whitesmoke',
@@ -104,6 +130,11 @@ export function readGamePalette(): GamePalette {
     ink: readVar(styles, '--game-ink', FALLBACK_PALETTE.ink),
     panel: readVar(styles, '--game-panel', FALLBACK_PALETTE.panel),
     panelBorder: readVar(styles, '--game-panel-border', FALLBACK_PALETTE.panelBorder),
+    dangerLane: readVar(styles, '--game-danger-lane', FALLBACK_PALETTE.dangerLane),
+    fever: readVar(styles, '--game-fever', FALLBACK_PALETTE.fever),
+    mintGlow: readVar(styles, '--game-mint-glow', FALLBACK_PALETTE.mintGlow),
+    bezelBg: readVar(styles, '--game-bezel-bg', FALLBACK_PALETTE.bezelBg),
+    bezelRim: readVar(styles, '--game-bezel-rim', FALLBACK_PALETTE.bezelRim),
     bgCanvas: readVar(styles, '--bg-canvas', FALLBACK_PALETTE.bgCanvas),
     bgSurface: readVar(styles, '--bg-surface', FALLBACK_PALETTE.bgSurface),
     bgElevated: readVar(styles, '--bg-elevated', FALLBACK_PALETTE.bgElevated),
@@ -205,6 +236,86 @@ export function getBiomeColors(biomeKey: string, palette: GamePalette): BiomeCol
         accent: palette.gold,
         platform: palette.cyan,
         hazard: palette.crimson,
+      };
+  }
+}
+
+export function getBiomeAtmosphere(
+  biomeKey: string,
+  palette: GamePalette,
+): BiomeAtmosphere {
+  switch (biomeKey) {
+    case 'meadow':
+    case 'lab':
+      return {
+        skyTop: palette.sky,
+        skyMid: palette.accentSoft,
+        skyBottom: palette.skyBottom,
+        particleKind: 'pollen',
+        particleColor: palette.gold,
+      };
+    case 'cell':
+    case 'bio':
+    case 'jungle':
+      return {
+        skyTop: palette.themeF1,
+        skyMid: palette.emerald,
+        skyBottom: palette.panel,
+        particleKind: 'spore',
+        particleColor: palette.panel,
+      };
+    case 'ocean':
+    case 'acid':
+    case 'water':
+      return {
+        skyTop: palette.themeF2,
+        skyMid: palette.cyan,
+        skyBottom: palette.skyBottom,
+        particleKind: 'bubble',
+        particleColor: palette.inkOnAccent,
+      };
+    case 'volcano':
+    case 'thermo':
+    case 'lava':
+      return {
+        skyTop: palette.crimson,
+        skyMid: palette.themeF3,
+        skyBottom: palette.amber,
+        particleKind: 'ember',
+        particleColor: palette.gold,
+      };
+    case 'prism':
+    case 'optic':
+    case 'crystal':
+      return {
+        skyTop: palette.space,
+        skyMid: palette.violet,
+        skyBottom: palette.cyan,
+        particleKind: 'spark',
+        particleColor: palette.gold,
+      };
+    case 'electric':
+    case 'cyber':
+    case 'circuit':
+      return {
+        skyTop: palette.space,
+        skyMid: palette.themeF2,
+        skyBottom: palette.cyan,
+        particleKind: 'spark',
+        particleColor: palette.cyan,
+      };
+    case 'space':
+    case 'nebula':
+    case 'orbit':
+    case 'solar':
+    case 'cosmos':
+    default:
+      return {
+        skyTop: palette.space,
+        skyMid: palette.bezelBg,
+        skyBottom: palette.violet,
+        particleKind: 'star',
+        particleColor: palette.gold,
       };
   }
 }

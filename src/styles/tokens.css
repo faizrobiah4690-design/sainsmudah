@@ -78,6 +78,12 @@
   --game-ink: #102027;
   --game-panel: #f6fbf8;
   --game-panel-border: #b6dfc8;
+  --game-danger-lane: rgba(214, 40, 57, 0.24);
+  --game-fever: #f59e0b;
+  --game-mint-glow: rgba(0, 184, 107, 0.28);
+  --game-bezel-bg: #102027;
+  --game-bezel-rim: #35544a;
+  --game-btn-depth: #095c36;
 }
 
 [data-theme='dark'] {
@@ -154,4 +160,10 @@
   --game-ink: #eef6f3;
   --game-panel: #13221f;
   --game-panel-border: #2c4e44;
+  --game-danger-lane: rgba(248, 113, 113, 0.28);
+  --game-fever: #fbbf24;
+  --game-mint-glow: rgba(52, 211, 153, 0.32);
+  --game-bezel-bg: #081210;
+  --game-bezel-rim: #2a4a40;
+  --game-btn-depth: #0f7651;
 }

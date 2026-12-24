@@ -1,20 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HelpCircle, RotateCw } from 'lucide-react';
+import { HelpCircle, RotateCw, Star, Undo2 } from 'lucide-react';
 import { GameShell } from '../components/GameShell';
 import {
   GAME_HEIGHT,
   GAME_WIDTH,
   useGameCanvas,
 } from '../core/useGameCanvas';
-import { getBiomeColors, readGamePalette } from '../core/palette';
+import { getBiomeAtmosphere, readGamePalette } from '../core/palette';
 import { ParticlePool } from '../core/particlePool';
+import {
+  addTrauma,
+  createAmbientField,
+  createJuiceState,
+  drawPopups,
+  spawnPopup,
+  stepJuice,
+  triggerScreenFlash,
+  updateAndDrawAmbient,
+  type AmbientField,
+  type JuiceState,
+} from '../core/juice';
+import {
+  drawCapsulePill,
+  drawGlowOrb,
+  drawRoundedHex,
+  drawStarShape,
+} from '../core/visuals';
 import { getLevelQuestions } from '../core/scienceFeed';
 import {
-  playCoin,
   playCorrect,
   playLevelStart,
+  playRotate,
   playWin,
   playWrong,
+  unlockAudio,
 } from '../core/sound';
 import {
   DIFFICULTY_CONFIGS,
@@ -28,7 +47,7 @@ const ROWS = 6;
 const CELL_W = 66;
 const CELL_H = 60;
 const GRID_X = 70;
-const GRID_Y = 72;
+const GRID_Y = 74;
 
 // Directions: 0=Right, 1=Down, 2=Left, 3=Up
 type Dir = 0 | 1 | 2 | 3;
@@ -47,6 +66,7 @@ interface TileSpec {
 interface PuzzleLevelDef {
   mode: 'optics' | 'circuit' | 'sound' | 'transformer';
   telemetry: string;
+  specBadge: string;
   parMoves: number;
   tiles: TileSpec[];
 }
@@ -58,7 +78,10 @@ interface GridTile {
   solvedRot: 0 | 1;
   fixed: boolean;
   lit: boolean;
+  wasLit: boolean;
   hintFlash: number;
+  displayAngle: number;
+  angVel: number;
 }
 
 interface BeamSeg {
@@ -67,6 +90,12 @@ interface BeamSeg {
   x2: number;
   y2: number;
   colorIdx: number;
+}
+
+interface HistoryEntry {
+  x: number;
+  y: number;
+  prevRot: 0 | 1;
 }
 
 const DX: Record<Dir, number> = { 0: 1, 1: 0, 2: -1, 3: 0 };
@@ -88,10 +117,15 @@ function reflectBackslash(d: Dir): Dir {
   return 2;
 }
 
+function panFromX(x: number): number {
+  return Math.max(-1, Math.min(1, (x / GAME_WIDTH) * 2 - 1));
+}
+
 export const PUZZLE_LEVELS: Record<number, PuzzleLevelDef> = {
   1: {
     mode: 'optics',
     telemetry: 'Hukum Pantulan: Sudut i = Sudut r',
+    specBadge: 'λ 532nm',
     parMoves: 4,
     tiles: [
       { x: 1, y: 1, kind: 'emitter', dir: 0, rot: 0, fixed: true },
@@ -103,6 +137,7 @@ export const PUZZLE_LEVELS: Record<number, PuzzleLevelDef> = {
   2: {
     mode: 'optics',
     telemetry: 'Pembiasan & Pantulan Koridor Kaca',
+    specBadge: 'λ 488nm',
     parMoves: 6,
     tiles: [
       { x: 0, y: 4, kind: 'emitter', dir: 0, rot: 0, fixed: true },
@@ -118,6 +153,7 @@ export const PUZZLE_LEVELS: Record<number, PuzzleLevelDef> = {
   3: {
     mode: 'optics',
     telemetry: 'Spektrum Prisma: 3 Alur Warna',
+    specBadge: 'RGB 450-650nm',
     parMoves: 6,
     tiles: [
       { x: 1, y: 3, kind: 'emitter', dir: 0, rot: 0, fixed: true },
@@ -131,137 +167,183 @@ export const PUZZLE_LEVELS: Record<number, PuzzleLevelDef> = {
   },
   4: {
     mode: 'circuit',
-    telemetry: 'Litar Bersiri: I sama | V = V1 + V2 (6V, 0.5A, 12Ω)',
+    telemetry: 'Litar Bersiri & Cabang: V = 6V | I = 0.5A | R = 12Ω',
+    specBadge: '6V · 0.5A · 12Ω',
     parMoves: 7,
     tiles: [
-      { x: 1, y: 1, kind: 'emitter', dir: 0, rot: 0, fixed: true },
-      { x: 3, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 6, y: 1, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 6, y: 3, kind: 'line', rot: 0, solvedRot: 1 },
-      { x: 6, y: 4, kind: 'mirror', rot: 1, solvedRot: 0 },
-      { x: 3, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 0, y: 1, kind: 'emitter', dir: 0, rot: 0, fixed: true },
+      { x: 2, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 4, y: 1, kind: 'splitter', rot: 0, solvedRot: 1 },
+      { x: 7, y: 1, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 7, y: 3, kind: 'line', rot: 0, solvedRot: 1 },
+      { x: 7, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 4, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 2, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 1, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 5, y: 3, kind: 'wall', rot: 0, fixed: true },
+      { x: 2, y: 2, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   5: {
     mode: 'circuit',
-    telemetry: 'Litar Selari: V = 12V | I = I1 + I2 = 2A',
-    parMoves: 7,
+    telemetry: 'Litar Selari: V = 12V | I = I1 + I2 = 2.0A | 6Ω',
+    specBadge: '12V · 2.0A · 6Ω',
+    parMoves: 8,
     tiles: [
       { x: 0, y: 2, kind: 'emitter', dir: 0, rot: 0, fixed: true },
       { x: 2, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 4, y: 2, kind: 'splitter', rot: 0, solvedRot: 1 },
       { x: 6, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 8, y: 2, kind: 'target', rot: 0, fixed: true },
+      { x: 7, y: 2, kind: 'splitter', rot: 1, solvedRot: 0 },
+      { x: 9, y: 2, kind: 'target', rot: 0, fixed: true },
+      { x: 7, y: 0, kind: 'target', rot: 0, fixed: true },
       { x: 4, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
       { x: 6, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 8, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 2, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 5, y: 1, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   6: {
     mode: 'circuit',
     telemetry: 'Hukum Ohm: V = I x R (12V = 1.5A x 8Ω)',
-    parMoves: 7,
+    specBadge: '12V · 1.5A · 8Ω',
+    parMoves: 9,
     tiles: [
       { x: 1, y: 0, kind: 'emitter', dir: 1, rot: 0, fixed: true },
       { x: 1, y: 2, kind: 'splitter', rot: 0, solvedRot: 1 },
       { x: 3, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 6, y: 2, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 6, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 5, y: 2, kind: 'splitter', rot: 1, solvedRot: 0 },
+      { x: 5, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 8, y: 0, kind: 'target', rot: 0, fixed: true },
+      { x: 7, y: 2, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 7, y: 4, kind: 'target', rot: 0, fixed: true },
       { x: 1, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
       { x: 3, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 4, y: 4, kind: 'target', rot: 0, fixed: true },
-      { x: 8, y: 1, kind: 'wall', rot: 0, fixed: true },
+      { x: 5, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 3, y: 0, kind: 'wall', rot: 0, fixed: true },
+      { x: 9, y: 1, kind: 'wall', rot: 0, fixed: true },
       { x: 8, y: 3, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   7: {
     mode: 'sound',
-    telemetry: 'Gema Sonar: Pepejal > Cecair > Gas',
-    parMoves: 7,
+    telemetry: 'Gema Sonar: Pepejal > Cecair > Gas | 3 Pengesan',
+    specBadge: '1480 m/s · 2kHz',
+    parMoves: 9,
     tiles: [
-      { x: 1, y: 4, kind: 'emitter', dir: 3, rot: 0, fixed: true },
+      { x: 0, y: 2, kind: 'emitter', dir: 0, rot: 0, fixed: true },
+      { x: 2, y: 2, kind: 'prism', rot: 1, solvedRot: 0 },
+      { x: 2, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 5, y: 0, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 8, y: 0, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 6, y: 2, kind: 'prism', rot: 0, solvedRot: 1 },
+      { x: 9, y: 2, kind: 'target', rot: 0, fixed: true },
+      { x: 6, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 9, y: 4, kind: 'target', rot: 0, fixed: true },
       { x: 4, y: 1, kind: 'wall', rot: 0, fixed: true },
-      { x: 4, y: 2, kind: 'wall', rot: 0, fixed: true },
       { x: 4, y: 3, kind: 'wall', rot: 0, fixed: true },
-      { x: 1, y: 1, kind: 'mirror', rot: 1, solvedRot: 0 },
-      { x: 3, y: 1, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 3, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 6, y: 4, kind: 'splitter', rot: 1, solvedRot: 0 },
-      { x: 6, y: 1, kind: 'mirror', rot: 1, solvedRot: 0 },
-      { x: 8, y: 1, kind: 'target', rot: 0, fixed: true },
-      { x: 8, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 1, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 7, y: 1, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   8: {
     mode: 'circuit',
-    telemetry: 'Suis AC Malaysia: 240V | 50Hz',
-    parMoves: 7,
+    telemetry: 'Suis AC Malaysia: 240V | 50Hz | Agihan 3 Fasa',
+    specBadge: '240V · 50Hz AC',
+    parMoves: 9,
     tiles: [
       { x: 0, y: 3, kind: 'emitter', dir: 0, rot: 0, fixed: true },
       { x: 2, y: 3, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 4, y: 3, kind: 'splitter', rot: 1, solvedRot: 0 },
-      { x: 7, y: 3, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 7, y: 5, kind: 'target', rot: 0, fixed: true },
-      { x: 4, y: 1, kind: 'mirror', rot: 1, solvedRot: 0 },
-      { x: 6, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 8, y: 1, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 3, kind: 'splitter', rot: 0, solvedRot: 1 },
+      { x: 4, y: 5, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 6, y: 5, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 8, y: 5, kind: 'target', rot: 0, fixed: true },
+      { x: 6, y: 3, kind: 'splitter', rot: 1, solvedRot: 0 },
+      { x: 9, y: 3, kind: 'target', rot: 0, fixed: true },
+      { x: 6, y: 1, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 8, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 9, y: 1, kind: 'target', rot: 0, fixed: true },
       { x: 2, y: 1, kind: 'wall', rot: 0, fixed: true },
-      { x: 6, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 2, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 7, y: 2, kind: 'wall', rot: 0, fixed: true },
+      { x: 8, y: 4, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   9: {
     mode: 'transformer',
-    telemetry: 'Injak Naik: Vp/Vs = Np/Ns (12V/24V = 100/200)',
-    parMoves: 7,
+    telemetry: 'Injak Naik: Vp/Vs = Np/Ns | 4 Gegelung Sasaran',
+    specBadge: '12V→24V · 1:2',
+    parMoves: 10,
     tiles: [
       { x: 0, y: 1, kind: 'emitter', dir: 0, rot: 0, fixed: true },
-      { x: 2, y: 1, kind: 'splitter', rot: 0, solvedRot: 1 },
-      { x: 5, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 7, y: 1, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 7, y: 3, kind: 'target', rot: 0, fixed: true },
+      { x: 2, y: 1, kind: 'prism', rot: 0, solvedRot: 1 },
+      { x: 4, y: 1, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 6, y: 1, kind: 'prism', rot: 1, solvedRot: 0 },
+      { x: 6, y: 0, kind: 'target', rot: 0, fixed: true },
+      { x: 8, y: 1, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 8, y: 3, kind: 'target', rot: 0, fixed: true },
       { x: 2, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 5, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
-      { x: 8, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 7, y: 4, kind: 'splitter', rot: 0, solvedRot: 1 },
+      { x: 9, y: 4, kind: 'target', rot: 0, fixed: true },
+      { x: 7, y: 5, kind: 'target', rot: 0, fixed: true },
       { x: 4, y: 2, kind: 'wall', rot: 0, fixed: true },
       { x: 4, y: 3, kind: 'wall', rot: 0, fixed: true },
+      { x: 1, y: 4, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   10: {
     mode: 'transformer',
     telemetry: 'Grid Nasional: 132kV -> Kurang Haba I^2R',
-    parMoves: 8,
+    specBadge: '132kV · 4 Laluan',
+    parMoves: 11,
     tiles: [
       { x: 0, y: 2, kind: 'emitter', dir: 0, rot: 0, fixed: true },
-      { x: 3, y: 2, kind: 'splitter', rot: 1, solvedRot: 0 },
-      { x: 3, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
-      { x: 6, y: 0, kind: 'target', rot: 0, fixed: true },
-      { x: 5, y: 2, kind: 'splitter', rot: 0, solvedRot: 1 },
-      { x: 8, y: 2, kind: 'target', rot: 0, fixed: true },
-      { x: 5, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 7, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 2, y: 2, kind: 'prism', rot: 1, solvedRot: 0 },
+      { x: 2, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 4, y: 0, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 7, y: 0, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 2, kind: 'splitter', rot: 0, solvedRot: 1 },
+      { x: 6, y: 2, kind: 'prism', rot: 1, solvedRot: 0 },
+      { x: 6, y: 1, kind: 'target', rot: 0, fixed: true },
+      { x: 9, y: 2, kind: 'target', rot: 0, fixed: true },
+      { x: 4, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 6, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 8, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 9, y: 4, kind: 'target', rot: 0, fixed: true },
-      { x: 2, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 1, y: 4, kind: 'wall', rot: 0, fixed: true },
+      { x: 3, y: 3, kind: 'wall', rot: 0, fixed: true },
+      { x: 7, y: 3, kind: 'wall', rot: 0, fixed: true },
     ],
   },
   11: {
     mode: 'transformer',
-    telemetry: 'Teras Fius Kuantum: Vp/Vs = Np/Ns | 3 Sasaran',
-    parMoves: 10,
+    telemetry: 'Teras Fius Kuantum: 5 Sasaran | Prisma Berganda',
+    specBadge: '500kV · KUANTUM',
+    parMoves: 13,
     tiles: [
       { x: 0, y: 0, kind: 'emitter', dir: 0, rot: 0, fixed: true },
-      { x: 3, y: 0, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 3, y: 2, kind: 'prism', rot: 0, solvedRot: 1 },
-      { x: 6, y: 2, kind: 'prism', rot: 1, solvedRot: 0 },
-      { x: 6, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 2, y: 0, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 2, y: 2, kind: 'prism', rot: 0, solvedRot: 1 },
+      { x: 5, y: 2, kind: 'prism', rot: 1, solvedRot: 0 },
+      { x: 5, y: 0, kind: 'mirror', rot: 1, solvedRot: 0 },
+      { x: 7, y: 0, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 9, y: 0, kind: 'target', rot: 0, fixed: true },
-      { x: 8, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 7, y: 2, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 8, y: 2, kind: 'splitter', rot: 0, solvedRot: 1 },
       { x: 9, y: 2, kind: 'target', rot: 0, fixed: true },
-      { x: 3, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
-      { x: 6, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
+      { x: 8, y: 3, kind: 'target', rot: 0, fixed: true },
+      { x: 2, y: 4, kind: 'mirror', rot: 0, solvedRot: 1 },
+      { x: 5, y: 4, kind: 'splitter', rot: 0, solvedRot: 1 },
+      { x: 7, y: 4, kind: 'line', rot: 1, solvedRot: 0 },
       { x: 9, y: 4, kind: 'target', rot: 0, fixed: true },
-      { x: 1, y: 3, kind: 'wall', rot: 0, fixed: true },
-      { x: 5, y: 1, kind: 'wall', rot: 0, fixed: true },
+      { x: 5, y: 5, kind: 'target', rot: 0, fixed: true },
+      { x: 0, y: 3, kind: 'wall', rot: 0, fixed: true },
+      { x: 4, y: 1, kind: 'wall', rot: 0, fixed: true },
+      { x: 6, y: 1, kind: 'wall', rot: 0, fixed: true },
+      { x: 7, y: 3, kind: 'wall', rot: 0, fixed: true },
     ],
   },
 };
@@ -276,7 +358,10 @@ export function buildGrid(levelNumber: number): { grid: GridTile[][]; def: Puzzl
       solvedRot: 0 as 0 | 1,
       fixed: true,
       lit: false,
+      wasLit: false,
       hintFlash: 0,
+      displayAngle: 0,
+      angVel: 0,
     })),
   );
   for (const t of def.tiles) {
@@ -287,7 +372,10 @@ export function buildGrid(levelNumber: number): { grid: GridTile[][]; def: Puzzl
       solvedRot: t.solvedRot ?? t.rot,
       fixed: Boolean(t.fixed),
       lit: false,
+      wasLit: false,
       hintFlash: 0,
+      displayAngle: t.rot * (Math.PI / 2),
+      angVel: 0,
     };
   }
   return { grid, def };
@@ -297,10 +385,13 @@ export function traceBeams(grid: GridTile[][]): {
   segments: BeamSeg[];
   targetsTotal: number;
   targetsLit: number;
+  reflections: number;
+  beamLength: number;
 } {
   let targetsTotal = 0;
   for (let y = 0; y < ROWS; y += 1) {
     for (let x = 0; x < COLS; x += 1) {
+      grid[y][x].wasLit = grid[y][x].lit;
       grid[y][x].lit = false;
       if (grid[y][x].kind === 'target') targetsTotal += 1;
     }
@@ -309,6 +400,7 @@ export function traceBeams(grid: GridTile[][]): {
   const segments: BeamSeg[] = [];
   const visited = new Set<string>();
   const queue: Array<{ x: number; y: number; dir: Dir; colorIdx: number }> = [];
+  let reflections = 0;
 
   for (let y = 0; y < ROWS; y += 1) {
     for (let x = 0; x < COLS; x += 1) {
@@ -320,18 +412,17 @@ export function traceBeams(grid: GridTile[][]): {
   }
 
   let steps = 0;
-  while (queue.length > 0 && steps < 240) {
+  while (queue.length > 0 && steps < 280) {
     steps += 1;
     const cur = queue.shift()!;
     const nx = cur.x + DX[cur.dir];
     const ny = cur.y + DY[cur.dir];
     if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
-      // Short edge tail
       segments.push({
         x1: GRID_X + (cur.x + 0.5) * CELL_W,
         y1: GRID_Y + (cur.y + 0.5) * CELL_H,
-        x2: GRID_X + (cur.x + 0.5 + DX[cur.dir] * 0.45) * CELL_W,
-        y2: GRID_Y + (cur.y + 0.5 + DY[cur.dir] * 0.45) * CELL_H,
+        x2: GRID_X + (cur.x + 0.5 + DX[cur.dir] * 0.44) * CELL_W,
+        y2: GRID_Y + (cur.y + 0.5 + DY[cur.dir] * 0.44) * CELL_H,
         colorIdx: cur.colorIdx,
       });
       continue;
@@ -377,12 +468,14 @@ export function traceBeams(grid: GridTile[][]): {
     if (tile.kind === 'mirror') {
       tile.lit = true;
       const outDir = tile.rot === 0 ? reflectSlash(cur.dir) : reflectBackslash(cur.dir);
+      reflections += 1;
       pushNext(outDir, cur.colorIdx);
       continue;
     }
     if (tile.kind === 'splitter' || tile.kind === 'prism') {
       tile.lit = true;
       const reflDir = tile.rot === 0 ? reflectSlash(cur.dir) : reflectBackslash(cur.dir);
+      reflections += 1;
       pushNext(cur.dir, cur.colorIdx);
       pushNext(reflDir, tile.kind === 'prism' ? (cur.colorIdx + 1) % 3 : cur.colorIdx);
     }
@@ -394,7 +487,8 @@ export function traceBeams(grid: GridTile[][]): {
       if (grid[y][x].kind === 'target' && grid[y][x].lit) targetsLit += 1;
     }
   }
-  return { segments, targetsTotal, targetsLit };
+  const beamLength = Math.round(segments.length * 10) / 10;
+  return { segments, targetsTotal, targetsLit, reflections, beamLength };
 }
 
 interface PuzzleState {
@@ -403,6 +497,9 @@ interface PuzzleState {
   segments: BeamSeg[];
   targetsTotal: number;
   targetsLit: number;
+  reflections: number;
+  beamLength: number;
+  history: HistoryEntry[];
   moves: number;
   parMoves: number;
   score: number;
@@ -410,14 +507,27 @@ interface PuzzleState {
   totalQuestions: number;
   hintsUsed: number;
   solveDelay: number;
+  prismSparkTimer: number;
   ended: boolean;
 }
 
 export function PrismaLazerGame(props: GameEngineProps) {
-  const { game, level, difficulty, dlpMode, onComplete, onExit, onNextLevel, onSelectLevel, levelProgress, onChangeDifficulty } =
-    props;
+  const {
+    game,
+    level,
+    difficulty,
+    dlpMode,
+    onComplete,
+    onExit,
+    onNextLevel,
+    onSelectLevel,
+    levelProgress,
+    onChangeDifficulty,
+  } = props;
   const diff = DIFFICULTY_CONFIGS[difficulty];
-  const poolRef = useRef<ParticlePool>(new ParticlePool(48));
+  const poolRef = useRef<ParticlePool>(new ParticlePool(128));
+  const juiceRef = useRef<JuiceState>(createJuiceState());
+  const ambientRef = useRef<AmbientField | null>(null);
   const questionsRef = useRef<ScienceGateQuestion[]>([]);
   const gateCursorRef = useRef(0);
   const completedRef = useRef(false);
@@ -431,23 +541,42 @@ export function PrismaLazerGame(props: GameEngineProps) {
     segments: initTrace.segments,
     targetsTotal: initTrace.targetsTotal,
     targetsLit: initTrace.targetsLit,
+    reflections: initTrace.reflections,
+    beamLength: initTrace.beamLength,
+    history: [],
     moves: 0,
-    parMoves: Math.max(2, Math.round(init.def.parMoves * (difficulty === 'sukar' ? 0.9 : difficulty === 'mudah' ? 1.35 : 1.05))),
+    parMoves: Math.max(
+      2,
+      Math.round(init.def.parMoves * (difficulty === 'sukar' ? 0.9 : difficulty === 'mudah' ? 1.35 : 1.05)),
+    ),
     score: 0,
     correctAnswers: 0,
     totalQuestions: 0,
     hintsUsed: 0,
     solveDelay: 0,
+    prismSparkTimer: 0,
     ended: false,
   });
 
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(0);
+  const [parMoves, setParMoves] = useState(stateRef.current.parMoves);
+  const [canUndo, setCanUndo] = useState(false);
   const [litInfo, setLitInfo] = useState(`${initTrace.targetsLit}/${initTrace.targetsTotal}`);
+  const [readout, setReadout] = useState(`${init.def.specBadge} · ${initTrace.reflections} pantulan`);
   const [paused, setPaused] = useState(false);
+  const [overlayOpen, setOverlayOpen] = useState(true);
   const [relaxMode, setRelaxMode] = useState(false);
+  const relaxModeRef = useRef(false);
+  relaxModeRef.current = relaxMode;
   const [activeGate, setActiveGate] = useState<ScienceGateQuestion | null>(null);
   const [result, setResult] = useState<GameRunResult | null>(null);
+  const overlayOpenRef = useRef(overlayOpen);
+  overlayOpenRef.current = overlayOpen;
+  const activeGateRef = useRef<ScienceGateQuestion | null>(activeGate);
+  activeGateRef.current = activeGate;
+  const resultRef = useRef<GameRunResult | null>(result);
+  resultRef.current = result;
 
   const computeParMoves = useCallback(
     (rawPar: number, relax: boolean) => {
@@ -462,7 +591,9 @@ export function PrismaLazerGame(props: GameEngineProps) {
 
   useEffect(() => {
     const st = stateRef.current;
-    st.parMoves = computeParMoves(st.def.parMoves, relaxMode);
+    const nextPar = computeParMoves(st.def.parMoves, relaxMode);
+    st.parMoves = nextPar;
+    setParMoves(nextPar);
   }, [computeParMoves, relaxMode]);
 
   const resetRun = useCallback(() => {
@@ -470,15 +601,22 @@ export function PrismaLazerGame(props: GameEngineProps) {
     gateCursorRef.current = 0;
     completedRef.current = false;
     poolRef.current.clear();
+    juiceRef.current = createJuiceState();
+    const pal = readGamePalette();
+    const atmo = getBiomeAtmosphere(level.biomeKey, pal);
+    ambientRef.current = createAmbientField(GAME_WIDTH, GAME_HEIGHT, atmo.particleKind, atmo.particleColor, 28);
     const built = buildGrid(level.levelNumber);
     const traced = traceBeams(built.grid);
-    const par = computeParMoves(built.def.parMoves, relaxMode);
+    const par = computeParMoves(built.def.parMoves, relaxModeRef.current);
     stateRef.current = {
       grid: built.grid,
       def: built.def,
       segments: traced.segments,
       targetsTotal: traced.targetsTotal,
       targetsLit: traced.targetsLit,
+      reflections: traced.reflections,
+      beamLength: traced.beamLength,
+      history: [],
       moves: 0,
       parMoves: par,
       score: 0,
@@ -486,16 +624,20 @@ export function PrismaLazerGame(props: GameEngineProps) {
       totalQuestions: 0,
       hintsUsed: 0,
       solveDelay: 0,
+      prismSparkTimer: 0,
       ended: false,
     };
     setScore(0);
     setMoves(0);
+    setParMoves(par);
+    setCanUndo(false);
     setLitInfo(`${traced.targetsLit}/${traced.targetsTotal}`);
+    setReadout(`${built.def.specBadge} · ${traced.reflections} pantulan`);
     setPaused(false);
     setActiveGate(null);
     setResult(null);
     playLevelStart();
-  }, [computeParMoves, level, relaxMode]);
+  }, [computeParMoves, level]);
 
   useEffect(() => {
     resetRun();
@@ -528,29 +670,57 @@ export function PrismaLazerGame(props: GameEngineProps) {
     onComplete(runResult);
   }, [diff.scoreMultiplier, difficulty, game.id, level.levelNumber, level.targetScore, onComplete]);
 
-  const recompute = useCallback(() => {
+  const recompute = useCallback((announceChanges = true) => {
     const st = stateRef.current;
+    const pal = readGamePalette();
+    const prevRefl = st.reflections;
     const traced = traceBeams(st.grid);
     st.segments = traced.segments;
     st.targetsTotal = traced.targetsTotal;
     st.targetsLit = traced.targetsLit;
+    st.reflections = traced.reflections;
+    st.beamLength = traced.beamLength;
     setLitInfo(`${traced.targetsLit}/${traced.targetsTotal}`);
+    setReadout(`${st.def.specBadge} · ${traced.reflections} pantulan`);
+
+    if (announceChanges) {
+      let litNewTarget = false;
+      for (let y = 0; y < ROWS; y += 1) {
+        for (let x = 0; x < COLS; x += 1) {
+          const tile = st.grid[y][x];
+          if (tile.kind === 'target' && tile.lit && !tile.wasLit) {
+            const mx = GRID_X + (x + 0.5) * CELL_W;
+            const my = GRID_Y + (y + 0.5) * CELL_H;
+            poolRef.current.ring(mx, my, pal.emerald, 52, 0.45);
+            poolRef.current.burst(mx, my, pal.gold, 12, 125, 0, 4, 0.42, 'star');
+            spawnPopup(juiceRef.current, mx, my - 26, 'TERHUBUNG!', pal.emerald, 1.0, 0.85);
+            litNewTarget = true;
+          }
+        }
+      }
+      if (!litNewTarget && traced.reflections > prevRefl) {
+        spawnPopup(juiceRef.current, GAME_WIDTH * 0.5, 92, 'PANTULAN!', pal.cyan, 0.92, 0.65);
+      }
+    }
+
     if (traced.targetsTotal > 0 && traced.targetsLit === traced.targetsTotal && !st.ended) {
-      st.solveDelay = 0.65;
-      const pal = readGamePalette();
+      st.solveDelay = 0.85;
+      addTrauma(juiceRef.current, 0.25);
+      triggerScreenFlash(juiceRef.current, pal.gold, 0.28);
+      spawnPopup(juiceRef.current, GAME_WIDTH * 0.5, GAME_HEIGHT * 0.42, 'SEMPURNA!', pal.gold, 1.55, 1.0);
+      poolRef.current.confetti(
+        GAME_WIDTH * 0.5,
+        GAME_HEIGHT * 0.35,
+        [pal.cyan, pal.gold, pal.emerald, pal.violet],
+        48,
+      );
       for (let y = 0; y < ROWS; y += 1) {
         for (let x = 0; x < COLS; x += 1) {
           if (st.grid[y][x].kind === 'target') {
-            poolRef.current.burst(
-              GRID_X + (x + 0.5) * CELL_W,
-              GRID_Y + (y + 0.5) * CELL_H,
-              pal.gold,
-              10,
-              130,
-              0,
-              4,
-              0.5,
-            );
+            const mx = GRID_X + (x + 0.5) * CELL_W;
+            const my = GRID_Y + (y + 0.5) * CELL_H;
+            poolRef.current.ring(mx, my, pal.gold, 66, 0.55);
+            poolRef.current.burst(mx, my, pal.gold, 14, 140, 0, 4.5, 0.55, 'star');
           }
         }
       }
@@ -559,8 +729,9 @@ export function PrismaLazerGame(props: GameEngineProps) {
   }, []);
 
   const handleCanvasClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    unlockAudio();
     const st = stateRef.current;
-    if (st.ended || paused || activeGate || st.solveDelay > 0) return;
+    if (st.ended || paused || overlayOpen || activeGate || st.solveDelay > 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const mx = (e.clientX - rect.left) * (GAME_WIDTH / rect.width);
     const my = (e.clientY - rect.top) * (GAME_HEIGHT / rect.height);
@@ -568,29 +739,53 @@ export function PrismaLazerGame(props: GameEngineProps) {
     const gy = Math.floor((my - GRID_Y) / CELL_H);
     if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
     const tile = st.grid[gy][gx];
-    if (tile.fixed || tile.kind === 'empty' || tile.kind === 'wall' || tile.kind === 'emitter' || tile.kind === 'target') {
+    if (
+      tile.fixed ||
+      tile.kind === 'empty' ||
+      tile.kind === 'wall' ||
+      tile.kind === 'emitter' ||
+      tile.kind === 'target'
+    ) {
       return;
     }
+    const prevRot = tile.rot;
+    st.history.push({ x: gx, y: gy, prevRot });
     tile.rot = tile.rot === 0 ? 1 : 0;
+    tile.angVel += 12;
     st.moves += 1;
     setMoves(st.moves);
-    poolRef.current.burst(
-      GRID_X + (gx + 0.5) * CELL_W,
-      GRID_Y + (gy + 0.5) * CELL_H,
-      readGamePalette().cyan,
-      5,
-      70,
-      0,
-      3,
-      0.22,
-    );
-    playCoin();
-    recompute();
+    setCanUndo(true);
+    const cx = GRID_X + (gx + 0.5) * CELL_W;
+    const cy = GRID_Y + (gy + 0.5) * CELL_H;
+    const pal = readGamePalette();
+    poolRef.current.ring(cx, cy, pal.cyan, 36, 0.28);
+    poolRef.current.burst(cx, cy, tile.kind === 'prism' ? pal.violet : pal.cyan, 7, 88, 0, 3, 0.25, 'spark');
+    playRotate(panFromX(cx));
+    recompute(true);
   };
 
-  const triggerHintGate = () => {
+  const handleUndo = useCallback(() => {
+    unlockAudio();
     const st = stateRef.current;
-    if (st.ended || activeGate) return;
+    if (st.ended || paused || overlayOpenRef.current || activeGate || st.solveDelay > 0 || st.history.length === 0) return;
+    const last = st.history.pop()!;
+    const tile = st.grid[last.y][last.x];
+    tile.rot = last.prevRot;
+    tile.angVel -= 10;
+    st.moves = Math.max(0, st.moves - 1);
+    setMoves(st.moves);
+    setCanUndo(st.history.length > 0);
+    const cx = GRID_X + (last.x + 0.5) * CELL_W;
+    const cy = GRID_Y + (last.y + 0.5) * CELL_H;
+    poolRef.current.ring(cx, cy, readGamePalette().amber, 32, 0.24);
+    playRotate(panFromX(cx) - 0.15);
+    recompute(false);
+  }, [activeGate, paused, recompute]);
+
+  const triggerHintGate = () => {
+    unlockAudio();
+    const st = stateRef.current;
+    if (st.ended || overlayOpen || activeGate) return;
     const pool = questionsRef.current;
     if (pool.length === 0) return;
     const q = pool[gateCursorRef.current % pool.length];
@@ -606,25 +801,21 @@ export function PrismaLazerGame(props: GameEngineProps) {
       if (correct) {
         st.correctAnswers += 1;
         st.hintsUsed += 1;
-        // Auto-align one unaligned rotatable tile!
         for (let y = 0; y < ROWS; y += 1) {
           for (let x = 0; x < COLS; x += 1) {
             const tile = st.grid[y][x];
             if (!tile.fixed && tile.rot !== tile.solvedRot) {
+              st.history.push({ x, y, prevRot: tile.rot });
               tile.rot = tile.solvedRot;
-              tile.hintFlash = 2.6;
-              poolRef.current.burst(
-                GRID_X + (x + 0.5) * CELL_W,
-                GRID_Y + (y + 0.5) * CELL_H,
-                readGamePalette().gold,
-                12,
-                120,
-                0,
-                4,
-                0.45,
-              );
+              tile.hintFlash = 2.8;
+              setCanUndo(true);
+              const mx = GRID_X + (x + 0.5) * CELL_W;
+              const my = GRID_Y + (y + 0.5) * CELL_H;
+              poolRef.current.ring(mx, my, readGamePalette().gold, 56, 0.48);
+              poolRef.current.burst(mx, my, readGamePalette().gold, 14, 130, 0, 4, 0.48, 'star');
+              spawnPopup(juiceRef.current, mx, my - 24, 'SAINS +1!', readGamePalette().gold, 1.1, 0.9);
               playCorrect();
-              recompute();
+              recompute(true);
               return;
             }
           }
@@ -640,14 +831,53 @@ export function PrismaLazerGame(props: GameEngineProps) {
   const handleUpdate = useCallback(
     (dt: number) => {
       const st = stateRef.current;
+      const pal = readGamePalette();
       poolRef.current.update(dt);
+      stepJuice(juiceRef.current, dt, 8);
+
+      // Spring-animate tile display angles smoothly toward rot * (PI / 2)
       for (let y = 0; y < ROWS; y += 1) {
         for (let x = 0; x < COLS; x += 1) {
-          if (st.grid[y][x].hintFlash > 0) {
-            st.grid[y][x].hintFlash = Math.max(0, st.grid[y][x].hintFlash - dt);
+          const tile = st.grid[y][x];
+          if (tile.hintFlash > 0) {
+            tile.hintFlash = Math.max(0, tile.hintFlash - dt);
+          }
+          const targetAngle = tile.rot * (Math.PI / 2);
+          const force = (targetAngle - tile.displayAngle) * 190 - tile.angVel * 19;
+          tile.angVel += force * dt;
+          tile.displayAngle += tile.angVel * dt;
+        }
+      }
+
+      // Vibrant 3-color prism dispersion sparkles on lit prisms
+      st.prismSparkTimer -= dt;
+      if (st.prismSparkTimer <= 0) {
+        st.prismSparkTimer = 0.24;
+        for (let y = 0; y < ROWS; y += 1) {
+          for (let x = 0; x < COLS; x += 1) {
+            const tile = st.grid[y][x];
+            if (tile.kind === 'prism' && tile.lit) {
+              const mx = GRID_X + (x + 0.5) * CELL_W;
+              const my = GRID_Y + (y + 0.5) * CELL_H;
+              const colors = [pal.cyan, pal.crimson, pal.violet];
+              const col = colors[(x + y + Math.floor(juiceRef.current.time * 5)) % 3];
+              poolRef.current.spawn(
+                mx,
+                my,
+                (Math.cos(juiceRef.current.time * 7 + x) || 0.3) * 48,
+                (Math.sin(juiceRef.current.time * 6 + y) || -0.4) * 48,
+                col,
+                3.2,
+                0.55,
+                0,
+                'spark',
+                0.05,
+              );
+            }
           }
         }
       }
+
       if (st.solveDelay > 0 && !st.ended) {
         st.solveDelay -= dt;
         if (st.solveDelay <= 0) {
@@ -662,49 +892,94 @@ export function PrismaLazerGame(props: GameEngineProps) {
     (ctx: CanvasRenderingContext2D, width: number, height: number, elapsed: number) => {
       const st = stateRef.current;
       const pal = readGamePalette();
-      const biome = getBiomeColors(level.biomeKey, pal);
+      const atmo = getBiomeAtmosphere(level.biomeKey, pal);
       const isDark =
         typeof document !== 'undefined' &&
         document.documentElement.getAttribute('data-theme') === 'dark';
       const hudLight = isDark ? pal.ink : pal.panel;
       const hudDark = isDark ? pal.space : pal.ink;
 
-      // Background
-      const bg = ctx.createLinearGradient(0, 0, 0, height);
-      bg.addColorStop(0, pal.space);
-      bg.addColorStop(1, biome.skyTop);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, width, height);
+      if (!ambientRef.current) {
+        ambientRef.current = createAmbientField(width, height, atmo.particleKind, atmo.particleColor, 28);
+      }
 
-      // Top Telemetry Bar (translucent dark backing for both themes)
-      ctx.fillStyle = pal.space;
-      ctx.globalAlpha = 0.84;
-      ctx.beginPath();
-      ctx.roundRect(70, 14, COLS * CELL_W, 40, 12);
-      ctx.fill();
+      ctx.save();
+      ctx.translate(juiceRef.current.shakeX, juiceRef.current.shakeY);
+
+      // Sleek dark laboratory blueprint bench backdrop
+      const bg = ctx.createLinearGradient(0, 0, width, height);
+      bg.addColorStop(0, pal.space);
+      bg.addColorStop(0.5, pal.bezelBg);
+      bg.addColorStop(1, atmo.skyTop);
+      ctx.fillStyle = bg;
+      ctx.fillRect(-12, -12, width + 24, height + 24);
+
+      // Soft overhead workbench lamp pool
+      const lamp = ctx.createRadialGradient(width * 0.5, height * 0.45, 24, width * 0.5, height * 0.45, 390);
+      lamp.addColorStop(0, pal.mintGlow);
+      lamp.addColorStop(1, 'transparent');
+      ctx.fillStyle = lamp;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(0, 0, width, height);
       ctx.globalAlpha = 1;
+
+      // Subtle blueprint calibration rings & trace lines (zero boxy grid!)
+      ctx.save();
       ctx.strokeStyle = pal.cyan;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.globalAlpha = 0.08;
+      ctx.lineWidth = 1;
+      for (let rad = 110; rad <= 370; rad += 85) {
+        ctx.beginPath();
+        ctx.arc(width * 0.5, GRID_Y + ROWS * CELL_H * 0.5, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Ambient lab dust motes
+      updateAndDrawAmbient(ctx, ambientRef.current, 1 / 60, elapsed);
+
+      // Top Telemetry Optical Readout Capsule
+      drawCapsulePill(ctx, 42, 12, width - 84, 42, pal.space, pal.cyan, 1.8);
       ctx.fillStyle = hudLight;
-      ctx.font = 'bold 12px sans-serif';
+      ctx.font = 'bold 11.5px sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(st.def.telemetry, 86, 34);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = pal.gold;
+      ctx.fillText(st.def.telemetry, 62, 27);
+      ctx.fillStyle = pal.cyan;
+      ctx.font = 'bold 10px sans-serif';
       ctx.fillText(
-        `Sasaran: ${st.targetsLit}/${st.targetsTotal}  |  Gerakan: ${st.moves}/${st.parMoves}`,
-        70 + COLS * CELL_W - 16,
-        34,
+        `Spektrum/Bacaan: ${st.def.specBadge}  ·  Panjang Alur: ${st.beamLength}m  ·  Pantulan: ${st.reflections}`,
+        62,
+        42,
       );
 
-      // Grid cells
+      // Right side: Live lit ratio + Par-Move stars
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pal.gold;
+      ctx.font = 'bold 11.5px sans-serif';
+      ctx.fillText(`Sasaran ${st.targetsLit}/${st.targetsTotal}  ·  Gerak ${st.moves}/${st.parMoves}`, width - 118, 33);
+      const projStars =
+        st.moves <= st.parMoves && st.hintsUsed <= 1 ? 3 : st.moves <= st.parMoves + 3 ? 2 : 1;
+      for (let s = 0; s < 3; s += 1) {
+        drawStarShape(
+          ctx,
+          width - 100 + s * 19,
+          33,
+          7,
+          3.1,
+          5,
+          s < projStars ? pal.gold : pal.bgSurface,
+          hudDark,
+          0,
+        );
+      }
+
+      // Hexagonal optical/circuit sockets (zero boxy grid squares!)
       for (let y = 0; y < ROWS; y += 1) {
         for (let x = 0; x < COLS; x += 1) {
           const tile = st.grid[y][x];
-          const cx = GRID_X + x * CELL_W;
-          const cy = GRID_Y + y * CELL_H;
+          const mx = GRID_X + (x + 0.5) * CELL_W;
+          const my = GRID_Y + (y + 0.5) * CELL_H;
           const isHover =
             hoverCellRef.current?.x === x &&
             hoverCellRef.current?.y === y &&
@@ -713,19 +988,42 @@ export function PrismaLazerGame(props: GameEngineProps) {
             tile.kind !== 'wall' &&
             tile.kind !== 'emitter' &&
             tile.kind !== 'target';
-          ctx.fillStyle = pal.bgSurface;
-          ctx.globalAlpha = tile.kind === 'wall' ? 0.35 : isHover ? 0.32 : 0.14;
-          ctx.fillRect(cx + 2, cy + 2, CELL_W - 4, CELL_H - 4);
-          ctx.globalAlpha = 1;
-          ctx.strokeStyle = tile.hintFlash > 0 ? pal.gold : isHover ? pal.emerald : pal.panelBorder;
-          ctx.globalAlpha = tile.hintFlash > 0 || isHover ? 0.95 : 0.28;
-          ctx.lineWidth = tile.hintFlash > 0 ? 3 : isHover ? 2.5 : 1;
-          ctx.strokeRect(cx + 2, cy + 2, CELL_W - 4, CELL_H - 4);
-          ctx.globalAlpha = 1;
+          const interactive = !tile.fixed && tile.kind !== 'empty';
+
+          if (isHover) {
+            drawRoundedHex(ctx, mx, my, 30, pal.mintGlow, pal.emerald, 2.4, Math.PI / 6);
+          }
+
+          drawRoundedHex(
+            ctx,
+            mx,
+            my,
+            tile.kind === 'empty' ? 23 : 26.5,
+            tile.kind === 'wall' ? pal.brick : interactive ? pal.bgSurface : pal.bezelBg,
+            tile.hintFlash > 0
+              ? pal.gold
+              : isHover
+                ? pal.emerald
+                : tile.lit && tile.kind !== 'empty'
+                  ? pal.cyan
+                  : pal.bezelRim,
+            tile.hintFlash > 0 ? 3.2 : isHover ? 2.5 : interactive ? 1.8 : 0.9,
+            Math.PI / 6,
+          );
+          // Inner soft glass ring for interactive optical mounts
+          if (interactive) {
+            ctx.save();
+            ctx.globalAlpha = 0.22;
+            ctx.fillStyle = pal.cyan;
+            ctx.beginPath();
+            ctx.arc(mx, my, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
       }
 
-      // Draw double-stroke glowing laser/current beams (RAM-efficient)
+      // Draw multi-layered glowing beams + flowing photon packets
       const beamColors = [
         st.def.mode === 'circuit' || st.def.mode === 'transformer'
           ? pal.gold
@@ -736,31 +1034,35 @@ export function PrismaLazerGame(props: GameEngineProps) {
         pal.violet,
       ];
       ctx.lineCap = 'round';
-      for (const seg of st.segments) {
+      for (let i = 0; i < st.segments.length; i += 1) {
+        const seg = st.segments[i];
         const col = beamColors[seg.colorIdx % beamColors.length];
-        // Outer glow stroke
+        // Outer translucent halo
         ctx.strokeStyle = col;
-        ctx.globalAlpha = 0.38;
-        ctx.lineWidth = 10;
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 12;
         ctx.beginPath();
         ctx.moveTo(seg.x1, seg.y1);
         ctx.lineTo(seg.x2, seg.y2);
         ctx.stroke();
-        // Crisp inner core
+        // Mid vibrant beam
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        // Crisp luminous core
         ctx.globalAlpha = 1;
         ctx.strokeStyle = hudLight;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        // Marching energy dash
-        ctx.setLineDash([7, 9]);
-        ctx.lineDashOffset = -elapsed * 52;
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.setLineDash([]);
+
+        // Flowing photon packet zipping along each beam segment
+        const t = (elapsed * 2.1 + i * 0.27) % 1;
+        const px = seg.x1 + (seg.x2 - seg.x1) * t;
+        const py = seg.y1 + (seg.y2 - seg.y1) * t;
+        drawGlowOrb(ctx, px, py, 6.2, hudLight, col, 0.96);
       }
 
-      // Draw tile components above beams
+      // Draw sculpted optical/circuit components above beams with spring rotation
       for (let y = 0; y < ROWS; y += 1) {
         for (let x = 0; x < COLS; x += 1) {
           const tile = st.grid[y][x];
@@ -769,139 +1071,156 @@ export function PrismaLazerGame(props: GameEngineProps) {
           const my = GRID_Y + (y + 0.5) * CELL_H;
 
           if (tile.kind === 'wall') {
-            ctx.fillStyle = pal.brick;
-            ctx.fillRect(GRID_X + x * CELL_W + 7, GRID_Y + y * CELL_H + 7, CELL_W - 14, CELL_H - 14);
-            ctx.strokeStyle = hudDark;
+            drawRoundedHex(ctx, mx, my, 21, pal.brick, hudDark, 2.2, Math.PI / 6);
+            ctx.strokeStyle = hudLight;
+            ctx.globalAlpha = 0.26;
             ctx.lineWidth = 2;
-            ctx.strokeRect(GRID_X + x * CELL_W + 7, GRID_Y + y * CELL_H + 7, CELL_W - 14, CELL_H - 14);
+            ctx.beginPath();
+            ctx.moveTo(mx - 10, my - 8);
+            ctx.lineTo(mx + 10, my + 8);
+            ctx.moveTo(mx - 10, my + 8);
+            ctx.lineTo(mx + 10, my - 8);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
           } else if (tile.kind === 'emitter') {
+            drawGlowOrb(ctx, mx, my, 23, pal.gold, pal.amber, 0.72);
             ctx.fillStyle = pal.gold;
             ctx.beginPath();
-            ctx.arc(mx, my, 18, 0, Math.PI * 2);
+            ctx.arc(mx, my, 15, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = hudDark;
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.4;
             ctx.stroke();
-            // Directional arrow
-            ctx.fillStyle = hudDark;
-            ctx.beginPath();
-            ctx.arc(mx + DX[tile.dir] * 10, my + DY[tile.dir] * 10, 4.5, 0, Math.PI * 2);
-            ctx.fill();
+            // Directional lens emitter pip
+            drawGlowOrb(ctx, mx + DX[tile.dir] * 10, my + DY[tile.dir] * 10, 5.2, hudLight, pal.cyan, 1);
             ctx.fillStyle = pal.gold;
-            ctx.font = 'bold 8px sans-serif';
+            ctx.font = 'bold 7.5px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
-            ctx.fillText('SUMBER', mx, my + 20);
+            ctx.fillText('SUMBER', mx, my + 19);
           } else if (tile.kind === 'target') {
+            if (tile.lit) {
+              drawGlowOrb(ctx, mx, my, 25 + Math.sin(elapsed * 7) * 2.5, pal.emerald, pal.gold, 0.7);
+            }
             ctx.fillStyle = tile.lit ? pal.emerald : pal.bgElevated;
             ctx.beginPath();
-            ctx.arc(mx, my, 19, 0, Math.PI * 2);
+            ctx.arc(mx, my, 17, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = tile.lit ? pal.gold : pal.inkMuted;
-            ctx.lineWidth = tile.lit ? 3.5 : 2.5;
+            ctx.lineWidth = tile.lit ? 3.4 : 2.2;
             ctx.stroke();
-            ctx.fillStyle = tile.lit ? hudLight : pal.inkMuted;
+            // Rotating receiver core ring
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(elapsed * (tile.lit ? 3.2 : 0.6));
+            ctx.strokeStyle = tile.lit ? hudLight : pal.inkMuted;
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([4, 4]);
             ctx.beginPath();
-            ctx.arc(mx, my, 7 + (tile.lit ? Math.sin(elapsed * 8) * 1.5 : 0), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = tile.lit ? pal.emerald : hudLight;
-            ctx.font = 'bold 8px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'top';
-            ctx.fillText('SASARAN', mx, my + 21);
-          } else if (tile.kind === 'mirror') {
-            // Rotatable ring hint
-            ctx.fillStyle = hudLight;
-            ctx.globalAlpha = 0.2;
-            ctx.beginPath();
-            ctx.arc(mx, my, 20, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 1;
-            ctx.strokeStyle = tile.lit ? pal.gold : hudLight;
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            if (tile.rot === 0) {
-              ctx.moveTo(mx - 18, my + 18);
-              ctx.lineTo(mx + 18, my - 18);
-            } else {
-              ctx.moveTo(mx - 18, my - 18);
-              ctx.lineTo(mx + 18, my + 18);
-            }
-            ctx.stroke();
-            ctx.strokeStyle = pal.cyan;
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-          } else if (tile.kind === 'splitter' || tile.kind === 'prism') {
-            ctx.fillStyle = tile.kind === 'prism' ? pal.violet : pal.cyan;
-            ctx.globalAlpha = 0.35;
-            ctx.beginPath();
-            ctx.arc(mx, my, 21, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 1;
-            ctx.setLineDash([5, 4]);
-            ctx.strokeStyle = tile.kind === 'prism' ? pal.gold : hudLight;
-            ctx.lineWidth = 5;
-            ctx.beginPath();
-            if (tile.rot === 0) {
-              ctx.moveTo(mx - 19, my + 19);
-              ctx.lineTo(mx + 19, my - 19);
-            } else {
-              ctx.moveTo(mx - 19, my - 19);
-              ctx.lineTo(mx + 19, my + 19);
-            }
+            ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
-          } else if (tile.kind === 'line') {
-            ctx.strokeStyle = tile.lit ? pal.gold : pal.inkMuted;
+            ctx.restore();
+            ctx.fillStyle = tile.lit ? hudLight : pal.inkMuted;
+            ctx.beginPath();
+            ctx.arc(mx, my, 5.5 + (tile.lit ? Math.sin(elapsed * 9) * 1.4 : 0), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = tile.lit ? pal.emerald : hudLight;
+            ctx.font = 'bold 7.5px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('SASARAN', mx, my + 19);
+          } else if (tile.kind === 'mirror') {
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(tile.displayAngle);
+            // Sleek rotated glass mirror blade (rot=0 -> '/', rot=1 -> '\')
+            drawGlowOrb(ctx, 0, 0, 14, pal.bgSurface, tile.lit ? pal.gold : pal.cyan, tile.lit ? 0.42 : 0.18);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = tile.lit ? pal.gold : hudLight;
             ctx.lineWidth = 7;
             ctx.beginPath();
-            if (tile.rot === 0) {
-              ctx.moveTo(mx - 22, my);
-              ctx.lineTo(mx + 22, my);
-            } else {
-              ctx.moveTo(mx, my - 22);
-              ctx.lineTo(mx, my + 22);
-            }
+            ctx.moveTo(-19, 19);
+            ctx.lineTo(19, -19);
             ctx.stroke();
-            ctx.fillStyle = hudLight;
+            ctx.strokeStyle = pal.cyan;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            ctx.restore();
+          } else if (tile.kind === 'splitter' || tile.kind === 'prism') {
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(tile.displayAngle);
+            if (tile.kind === 'prism') {
+              drawGlowOrb(ctx, 0, 0, 19, pal.violet, pal.cyan, tile.lit ? 0.56 : 0.28);
+              drawRoundedHex(ctx, 0, 0, 17, pal.violet, pal.gold, 2.2, elapsed * 0.4);
+            } else {
+              drawGlowOrb(ctx, 0, 0, 17, pal.cyan, pal.emerald, tile.lit ? 0.48 : 0.24);
+            }
+            ctx.lineCap = 'round';
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = tile.kind === 'prism' ? pal.gold : hudLight;
+            ctx.lineWidth = 5.5;
             ctx.beginPath();
-            ctx.arc(mx, my, 5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(-19, 19);
+            ctx.lineTo(19, -19);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          } else if (tile.kind === 'line') {
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(tile.displayAngle);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = tile.lit ? pal.gold : pal.inkMuted;
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(-22, 0);
+            ctx.lineTo(22, 0);
+            ctx.stroke();
+            if (tile.lit) {
+              ctx.strokeStyle = hudLight;
+              ctx.lineWidth = 2.4;
+              ctx.stroke();
+            }
+            drawGlowOrb(ctx, 0, 0, 6.2, hudLight, tile.lit ? pal.gold : pal.inkMuted, 0.95);
+            ctx.restore();
           }
         }
       }
 
       poolRef.current.draw(ctx);
+      drawPopups(ctx, juiceRef.current);
 
-      // Bottom legend (translucent dark backing for both themes)
-      ctx.fillStyle = pal.space;
-      ctx.globalAlpha = 0.82;
-      ctx.beginPath();
-      ctx.roundRect(width * 0.5 - 246, height - 34, 492, 24, 10);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = pal.cyan;
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      // Subtle bottom legend capsule
+      drawCapsulePill(ctx, width * 0.5 - 262, height - 34, 524, 24, pal.space, pal.cyan, 1.2);
       ctx.fillStyle = hudLight;
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        'Klik cermin (/ \\), pembahagi atau suis untuk putar hingga semua pengesan menyala!',
+        'Klik soket heksagon untuk putar cermin (/ \\), prisma atau suis hingga semua pengesan menyala!',
         width * 0.5,
         height - 22,
       );
+
+      ctx.restore();
     },
     [level.biomeKey],
   );
 
   const { canvasRef } = useGameCanvas({
-    paused: paused || Boolean(activeGate) || Boolean(result),
+    paused: paused || overlayOpen || Boolean(activeGate) || Boolean(result),
     onUpdate: handleUpdate,
     onDraw: handleDraw,
-    onAutoPause: () => setPaused(true),
+    onAutoPause: () => {
+      if (!overlayOpenRef.current && !activeGateRef.current && !resultRef.current) {
+        setPaused(true);
+      }
+    },
   });
+
+  const projectedStars = moves <= parMoves ? 3 : moves <= parMoves + 3 ? 2 : 1;
 
   return (
     <GameShell
@@ -920,12 +1239,13 @@ export function PrismaLazerGame(props: GameEngineProps) {
       onChangeDifficulty={onChangeDifficulty}
       onNextLevel={onNextLevel}
       onSelectLevel={onSelectLevel}
+      onOverlayChange={setOverlayOpen}
       levelProgress={levelProgress}
       activeGate={activeGate}
       onAnswerGate={handleAnswerGate}
       result={result}
       extraHud={
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex flex-wrap items-center gap-1.5">
           <span
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
             style={{
@@ -944,7 +1264,39 @@ export function PrismaLazerGame(props: GameEngineProps) {
             }}
           >
             <RotateCw className="h-3 w-3" aria-hidden="true" />
-            <span>{moves}</span>
+            <span>
+              {moves}/{parMoves}
+            </span>
+          </span>
+          <span
+            className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-xs font-bold"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              color: 'var(--accent-gold)',
+            }}
+            aria-label={`Anggaran bintang: ${projectedStars} daripada 3`}
+          >
+            {[0, 1, 2].map((i) => (
+              <Star
+                key={i}
+                className="h-3 w-3"
+                style={{
+                  opacity: i < projectedStars ? 1 : 0.25,
+                  fill: i < projectedStars ? 'currentColor' : 'none',
+                }}
+                aria-hidden="true"
+              />
+            ))}
+          </span>
+          <span
+            className="hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold xl:inline-flex"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--ink-muted)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            {readout}
           </span>
         </div>
       }
@@ -952,8 +1304,22 @@ export function PrismaLazerGame(props: GameEngineProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={!canUndo}
+            onClick={handleUndo}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer transition-transform active:scale-95 disabled:opacity-40"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--ink-primary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Buat Asal (Undo)</span>
+          </button>
+          <button
+            type="button"
             onClick={triggerHintGate}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold cursor-pointer transition-transform active:scale-95"
             style={{
               backgroundColor: 'var(--accent-gold-soft)',
               color: 'var(--accent-gold)',
