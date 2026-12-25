@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SainsBotAvatar } from '../components/learning/SainsBotDrawer';
+import { SainsBotAvatar } from '../components/learning/SainsBotAvatar';
 import { useApp } from '../context/AppContext';
 import { allChapters } from '../data';
 import type { FormLevel, QuizQuestion } from '../types/science';

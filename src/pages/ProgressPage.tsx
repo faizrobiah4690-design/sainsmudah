@@ -34,6 +34,7 @@ import {
   estimatePbdLevel,
   hasChapterAttempt,
 } from '../lib/mastery';
+import { getSmartNextAction } from '../lib/studyGuide';
 import type { Chapter, FormLevel } from '../types/science';
 
 function getHeatmapTone(mastery: number): { bg: string; border: string; color: string } {
@@ -291,9 +292,38 @@ export function ProgressPage() {
     prefs.selectedForm === 'all'
       ? groups
       : groups.filter((g) => g.form === prefs.selectedForm);
+  const smartAction = getSmartNextAction(progress, prefs, allChapters);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+      <section
+        aria-label="Cadangan langkah seterusnya untuk pelajar dan ibu bapa"
+        className="no-print flex flex-col justify-between gap-4 rounded-3xl border p-5 sm:flex-row sm:items-center"
+        style={{
+          backgroundColor: 'var(--bg-mint)',
+          borderColor: 'var(--border-strong)',
+        }}
+      >
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+            Cadangan Langkah Seterusnya (Untuk Pelajar &amp; Ibu Bapa)
+          </p>
+          <h2 className="text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+            {smartAction.title}
+          </h2>
+          <p className="text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            {smartAction.subtitle}
+          </p>
+        </div>
+        <Link
+          to={smartAction.to}
+          className="pill-cta min-h-[44px] shrink-0 px-5 py-2.5 text-xs sm:text-sm"
+        >
+          <span>{smartAction.ctaLabel}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </Link>
+      </section>
+
       <section
         className="no-print space-y-4 rounded-3xl border p-5"
         style={{

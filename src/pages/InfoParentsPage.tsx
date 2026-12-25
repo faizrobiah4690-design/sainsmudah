@@ -1,15 +1,26 @@
 import {
   BookOpen,
+  Calculator,
   Check,
   CheckCircle2,
   ClipboardCopy,
+  Compass,
   ExternalLink,
+  FlaskConical,
+  Gamepad2,
+  GraduationCap,
   HelpCircle,
+  Languages,
   Lock,
   MessageSquareWarning,
+  PlayCircle,
+  Search,
   ShieldAlert,
   ShieldCheck,
+  Type,
   Users,
+  Volume2,
+  ArrowRight,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -103,6 +114,121 @@ const REPORT_SECTIONS = [
   'Lain-lain',
 ];
 
+const QUICK_JUMP_LINKS = [
+  { href: '#mula', label: 'Panduan Mula Pelajar' },
+  { href: '#peta-ciri', label: 'Peta Fungsi' },
+  { href: '#panduan', label: 'Panduan Ibu Bapa' },
+  { href: '#faq', label: 'Soalan Lazim' },
+  { href: '#privasi', label: 'Privasi' },
+  { href: '#lapor-ralat', label: 'Lapor Ralat' },
+];
+
+const ROUTINE_STEPS = [
+  {
+    step: 1,
+    duration: '5 minit',
+    title: 'Nota Visual & Video',
+    desc: 'Pilih satu bab dan baca nota mikro bergambar atau tonton video penerangan ringkas supaya nampak gambaran besar dahulu.',
+    to: '/kurikulum',
+    cta: 'Buka Kurikulum',
+    icon: PlayCircle,
+  },
+  {
+    step: 2,
+    duration: '5 minit',
+    title: 'Cuba Makmal / Slot Interaktif',
+    desc: 'Main dengan pemboleh ubah atau slot interaktif untuk melihat sendiri sebab dan akibat tanpa perlu menghafal secara kosong.',
+    to: '/makmal',
+    cta: 'Buka Makmal Maya',
+    icon: FlaskConical,
+  },
+  {
+    step: 3,
+    duration: '5 minit',
+    title: 'Jawab Kuiz / Permainan',
+    desc: 'Uji kefahaman dengan beberapa soalan bertahap atau latihan UASA santai untuk mengukuhkan ingatan jangka panjang.',
+    to: '/uasa',
+    cta: 'Cuba Latihan UASA',
+    icon: GraduationCap,
+  },
+];
+
+const ACCESSIBILITY_TIPS = [
+  {
+    title: 'Carian Pantas (Ctrl+K atau butang Cari)',
+    desc: 'Lompat terus ke mana-mana bab, makmal atau permainan tanpa perlu mencari satu per satu.',
+    icon: Search,
+  },
+  {
+    title: 'Baca Kuat (Audio)',
+    desc: 'Dengar nota dibacakan jika penat membaca skrin atau lebih mudah faham melalui pendengaran.',
+    icon: Volume2,
+  },
+  {
+    title: 'Saiz Teks (A / A+ / A++) & Mod Gelap',
+    desc: 'Besarkan tulisan atau kurangkan silau malam di bar atas supaya mata kekal selesa.',
+    icon: Type,
+  },
+  {
+    title: 'Istilah Inggeris (DLP)',
+    desc: 'Aktifkan terjemahan istilah Sains EN sebelah BM tanpa menukar bahasa utama aplikasi.',
+    icon: Languages,
+  },
+];
+
+const FEATURE_MAP_ITEMS = [
+  {
+    question: 'Tak pasti nak mula bab mana?',
+    title: 'Ujian Diagnostik',
+    desc: 'Semak tahap asas tanpa tekanan untuk tahu bab mana patut didahulukan.',
+    to: '/diagnostik',
+    cta: 'Mula Diagnostik',
+    icon: Compass,
+  },
+  {
+    question: 'Nak faham topik dari asas?',
+    title: 'Kurikulum 32 Bab & Video',
+    desc: 'Nota mikro langkah demi langkah, analogi mudah, gambar rajah dan video penerangan.',
+    to: '/kurikulum',
+    cta: 'Lihat Kurikulum',
+    icon: BookOpen,
+  },
+  {
+    question: 'Susah bayangkan eksperimen?',
+    title: '16 Makmal Maya',
+    desc: 'Simulasi interaktif untuk uji konsep dan lihat perubahan bacaan secara terus.',
+    to: '/makmal',
+    cta: 'Buka Makmal',
+    icon: FlaskConical,
+  },
+  {
+    question: 'Cepat bosan membaca nota?',
+    title: 'Arked 7 Permainan & Kuiz Kilat',
+    desc: 'Ulang kaji santai melalui permainan interaktif dan latihan kilat supaya kekal fokus.',
+    to: '/permainan',
+    cta: 'Main Permainan',
+    icon: Gamepad2,
+  },
+  {
+    question: 'Lupa formula & PM/PB/PD?',
+    title: 'Alatan Skor A: Formula, KPS, Kad',
+    desc: 'Rujuk kalkulator formula, jurulatih pemboleh ubah KPS dan kad imbas mnemonik.',
+    to: '/alatan',
+    cta: 'Buka Alatan',
+    icon: Calculator,
+  },
+  {
+    question: 'Nak bersedia untuk exam & semak kemajuan?',
+    title: 'Simulator UASA & Kad Laporan',
+    desc: 'Latih soalan Bahagian A, B dan C serta pantau kemajuan bab dan anggaran PBD anda.',
+    to: '/uasa',
+    cta: 'Simulator UASA',
+    secondaryTo: '/kemajuan',
+    secondaryCta: 'Kad Laporan',
+    icon: GraduationCap,
+  },
+];
+
 export function InfoParentsPage() {
   const [section, setSection] = useState(REPORT_SECTIONS[0]);
   const [description, setDescription] = useState('');
@@ -138,35 +264,250 @@ export function InfoParentsPage() {
         }}
       >
         <div
-          className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-extrabold uppercase"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--accent-primary)',
-          }}
+          className="inline-flex items-center gap-2 text-xs font-extrabold uppercase"
+          style={{ color: 'var(--accent-primary)' }}
         >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Panduan Ibu Bapa, Guru &amp; Pelajar</span>
+          <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Untuk Pelajar, Ibu Bapa &amp; Guru</span>
         </div>
         <h1
-          className="mt-3 text-2xl font-extrabold sm:text-3xl"
+          className="mt-2.5 text-2xl font-extrabold sm:text-3xl"
           style={{ color: 'var(--ink-primary)' }}
         >
-          Panduan Guna, Privasi &amp; Ketelusan SainsMudah
+          Panduan Mula, Peta Fungsi &amp; Privasi SainsMudah
         </h1>
         <p
           className="mt-2 max-w-3xl text-sm leading-relaxed"
           style={{ color: 'var(--ink-secondary)' }}
         >
-          Halaman ini menerangkan urutan belajar yang tenang untuk pelajar lemah, sumber rujukan
-          KSSM, dasar privasi tanpa akaun, soalan lazim, serta cara melapor ralat tanpa berkongsi
-          maklumat peribadi anak.
+          Selamat datang ke SainsMudah. Di sini pelajar boleh ikut rutin mula pantas, ibu bapa
+          dan guru boleh rujuk urutan bimbingan yang tenang, serta semak dasar privasi tanpa akaun
+          dan cara melapor ralat dengan selamat.
         </p>
+
+        <nav aria-label="Lompat ke bahagian" className="mt-5 flex flex-wrap gap-2">
+          {QUICK_JUMP_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="inline-flex min-h-[40px] items-center rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
       </header>
 
       <section
+        id="mula"
+        className="scroll-mt-24 space-y-5 rounded-3xl border p-5 sm:p-7"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Compass className="h-5 w-5 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+            <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+              Panduan Mula Pantas Untuk Pelajar - Guide to Start
+            </h2>
+          </div>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            Tidak perlu belajar berjam-jam sekaligus. Mulakan dengan{' '}
+            <strong style={{ color: 'var(--ink-primary)' }}>Rutin 15 Minit Sehari</strong> yang
+            tenang dan konsisten: 5 minit faham, 5 minit cuba, 5 minit uji diri.
+          </p>
+        </div>
+
+        <ol className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))]">
+          {ROUTINE_STEPS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li
+                key={item.step}
+                className="flex min-w-0 flex-col justify-between rounded-2xl border p-4"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="tabular-nums flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                      style={{
+                        backgroundColor: 'var(--accent-primary)',
+                        color: 'var(--ink-on-accent)',
+                      }}
+                    >
+                      {item.step}
+                    </span>
+                    <span
+                      className="tabular-nums rounded-md px-2 py-0.5 text-xs font-extrabold"
+                      style={{
+                        backgroundColor: 'var(--accent-primary-soft)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      {item.duration}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+                    <h3 className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
+                    {item.desc}
+                  </p>
+                </div>
+                <div className="mt-4">
+                  <Link
+                    to={item.to}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition-colors"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="space-y-3 border-t pt-5" style={{ borderColor: 'var(--border-subtle)' }}>
+          <h3 className="text-base font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+            Tip Guna Aplikasi Lebih Selesa
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {ACCESSIBILITY_TIPS.map((tip) => {
+              const Icon = tip.icon;
+              return (
+                <div
+                  key={tip.title}
+                  className="flex min-w-0 items-start gap-3 rounded-2xl border p-4"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: 'var(--accent-primary-soft)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                      {tip.title}
+                    </h4>
+                    <p className="mt-1 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
+                      {tip.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="peta-ciri"
+        className="scroll-mt-24 space-y-4 rounded-3xl border p-5 sm:p-7"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          boxShadow: 'var(--shadow-sm)',
+        }}
+      >
+        <div className="space-y-1">
+          <h2 className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+            Peta Fungsi: Bila Nak Guna Bahagian Mana?
+          </h2>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            Pilih laluan ikut keperluan semasa anda supaya masa belajar jadi lebih terarah.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+          {FEATURE_MAP_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article
+                key={item.title}
+                className="flex min-w-0 flex-col justify-between rounded-2xl border p-4"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div>
+                  <p className="text-xs font-bold" style={{ color: 'var(--accent-primary)' }}>
+                    {item.question}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--ink-primary)' }} aria-hidden="true" />
+                    <h3 className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
+                    {item.desc}
+                  </p>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    to={item.to}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-extrabold transition-colors"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-strong)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
+                  {item.secondaryTo && item.secondaryCta && (
+                    <Link
+                      to={item.secondaryTo}
+                      className="inline-flex min-h-[44px] items-center rounded-xl border px-3 py-2 text-xs font-bold transition-colors"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      {item.secondaryCta}
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section
         id="panduan"
-        className="space-y-4 rounded-3xl border p-5 sm:p-7"
+        className="scroll-mt-24 space-y-4 rounded-3xl border p-5 sm:p-7"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -234,7 +575,7 @@ export function InfoParentsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <section
           id="tentang"
-          className="space-y-3 rounded-3xl border p-5 sm:p-6"
+          className="scroll-mt-24 space-y-3 rounded-3xl border p-5 sm:p-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -278,7 +619,7 @@ export function InfoParentsPage() {
 
         <section
           id="privasi"
-          className="space-y-3 rounded-3xl border p-5 sm:p-6"
+          className="scroll-mt-24 space-y-3 rounded-3xl border p-5 sm:p-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
@@ -343,7 +684,7 @@ export function InfoParentsPage() {
 
       <section
         id="faq"
-        className="space-y-4 rounded-3xl border p-5 sm:p-7"
+        className="scroll-mt-24 space-y-4 rounded-3xl border p-5 sm:p-7"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -379,7 +720,7 @@ export function InfoParentsPage() {
 
       <section
         id="lapor-ralat"
-        className="space-y-4 rounded-3xl border p-5 sm:p-7"
+        className="scroll-mt-24 space-y-4 rounded-3xl border p-5 sm:p-7"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',

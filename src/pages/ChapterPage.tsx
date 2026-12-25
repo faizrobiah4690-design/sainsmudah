@@ -122,6 +122,17 @@ export function ChapterPage() {
   const lessonsReadSet = new Set(chapterProgress?.lessonsRead ?? []);
   const quizAnswers = chapterProgress?.quizAnswers ?? {};
   const labDone = Boolean(chapterProgress?.labCompleted);
+  const answeredCount = chapter.questions.reduce(
+    (acc, q) => (quizAnswers[q.id] ? acc + 1 : acc),
+    0,
+  );
+
+  const handleSwitchTab = (tab: ChapterTab) => {
+    setActiveTab(tab);
+    window.requestAnimationFrame(() => {
+      document.getElementById('aliran-bab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   const formColor =
     chapter.form === 1
@@ -183,7 +194,7 @@ export function ChapterPage() {
           </div>
 
           <div
-            className="w-full rounded-xl border p-3.5 sm:w-52"
+            className="w-full rounded-xl border p-3.5 sm:w-60"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               borderColor: 'var(--border-subtle)',
@@ -204,6 +215,11 @@ export function ChapterPage() {
                 style={{ width: `${mastery}%`, backgroundColor: formColor }}
               />
             </div>
+            <p className="tabular-nums mt-2 text-[11px] font-medium leading-snug" style={{ color: 'var(--ink-muted)' }}>
+              {chapter.labId
+                ? 'Nota (35%) + Makmal/Slot (20%) + Kuiz (45%) = 100%'
+                : 'Nota (40%) + Kuiz (60%) = 100%'}
+            </p>
           </div>
         </div>
 
@@ -245,9 +261,10 @@ export function ChapterPage() {
       </header>
 
       <div
+        id="aliran-bab"
         role="tablist"
         aria-label="Aliran pembelajaran bab"
-        className="grid grid-cols-3 gap-2 rounded-2xl border p-1.5"
+        className="scroll-mt-24 grid grid-cols-[repeat(3,minmax(0,1fr))] gap-1.5 rounded-2xl border p-1.5 sm:gap-2"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
@@ -257,45 +274,81 @@ export function ChapterPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === 'lihat'}
-          onClick={() => setActiveTab('lihat')}
-          className="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-colors sm:text-sm"
+          onClick={() => handleSwitchTab('lihat')}
+          className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-xs font-extrabold leading-tight transition-colors sm:flex-row sm:flex-wrap sm:gap-2 sm:px-3 sm:text-sm"
           style={{
             backgroundColor: activeTab === 'lihat' ? 'var(--accent-primary)' : 'transparent',
             color: activeTab === 'lihat' ? 'var(--ink-on-accent)' : 'var(--ink-secondary)',
           }}
         >
-          <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>1. Nota Lengkap &amp; Visual</span>
+          <span className="inline-flex min-w-0 items-center justify-center gap-1.5">
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="break-words">1. Nota Lengkap &amp; Visual</span>
+          </span>
+          <span
+            className="tabular-nums rounded-md px-1.5 py-0.5 text-[11px] font-bold"
+            style={{
+              backgroundColor: activeTab === 'lihat' ? 'var(--bg-surface)' : 'var(--bg-muted)',
+              color: activeTab === 'lihat' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+            }}
+          >
+            {lessonsReadSet.size}/{chapter.lessons.length}
+          </span>
         </button>
 
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'cuba'}
-          onClick={() => setActiveTab('cuba')}
-          className="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-colors sm:text-sm"
+          onClick={() => handleSwitchTab('cuba')}
+          className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-xs font-extrabold leading-tight transition-colors sm:flex-row sm:flex-wrap sm:gap-2 sm:px-3 sm:text-sm"
           style={{
             backgroundColor: activeTab === 'cuba' ? 'var(--accent-primary)' : 'transparent',
             color: activeTab === 'cuba' ? 'var(--ink-on-accent)' : 'var(--ink-secondary)',
           }}
         >
-          <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>2. Slot Interaktif &amp; Makmal</span>
+          <span className="inline-flex min-w-0 items-center justify-center gap-1.5">
+            <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="break-words">2. Slot Interaktif &amp; Makmal</span>
+          </span>
+          {labDone && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold"
+              style={{
+                backgroundColor: activeTab === 'cuba' ? 'var(--bg-surface)' : 'var(--success-soft)',
+                color: activeTab === 'cuba' ? 'var(--success)' : 'var(--success)',
+              }}
+            >
+              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Selesai</span>
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'kuasai'}
-          onClick={() => setActiveTab('kuasai')}
-          className="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition-colors sm:text-sm"
+          onClick={() => handleSwitchTab('kuasai')}
+          className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-xs font-extrabold leading-tight transition-colors sm:flex-row sm:flex-wrap sm:gap-2 sm:px-3 sm:text-sm"
           style={{
             backgroundColor: activeTab === 'kuasai' ? 'var(--accent-primary)' : 'transparent',
             color: activeTab === 'kuasai' ? 'var(--ink-on-accent)' : 'var(--ink-secondary)',
           }}
         >
-          <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>3. Latihan Skor A</span>
+          <span className="inline-flex min-w-0 items-center justify-center gap-1.5">
+            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="break-words">3. Latihan Skor A</span>
+          </span>
+          <span
+            className="tabular-nums rounded-md px-1.5 py-0.5 text-[11px] font-bold"
+            style={{
+              backgroundColor: activeTab === 'kuasai' ? 'var(--bg-surface)' : 'var(--bg-muted)',
+              color: activeTab === 'kuasai' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+            }}
+          >
+            {answeredCount}/{chapter.questions.length}
+          </span>
         </button>
       </div>
 
@@ -570,17 +623,77 @@ export function ChapterPage() {
               </div>
             </section>
           </div>
+
+          <section
+            className="flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between"
+            style={{
+              backgroundColor: 'var(--accent-primary-soft)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                Langkah Seterusnya
+              </div>
+              <p className="mt-1 text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Dah habis baca nota? Teruskan ke Langkah 2: Slot Interaktif &amp; Makmal.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('cuba')}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition-colors"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--ink-on-accent)',
+              }}
+            >
+              <span>Ke Langkah 2</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </section>
         </div>
       )}
 
       {activeTab === 'cuba' && (
-        <InteractiveSlotsStudio
-          chapter={chapter}
-          deepNotes={deepNotes}
-          labDone={labDone}
-          dlpMode={prefs.dlpMode}
-          onComplete={() => markLabCompleted(chapter.id)}
-        />
+        <div className="space-y-6">
+          <InteractiveSlotsStudio
+            chapter={chapter}
+            deepNotes={deepNotes}
+            labDone={labDone}
+            dlpMode={prefs.dlpMode}
+            onComplete={() => markLabCompleted(chapter.id)}
+          />
+
+          <section
+            className="flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between"
+            style={{
+              backgroundColor: 'var(--accent-primary-soft)',
+              borderColor: 'var(--border-strong)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+                Langkah Seterusnya
+              </div>
+              <p className="mt-1 text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+                Dah cuba eksperimen? Uji kefahaman anda di Langkah 3: Latihan Skor A.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('kuasai')}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition-colors"
+              style={{
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--ink-on-accent)',
+              }}
+            >
+              <span>Ke Langkah 3</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </section>
+        </div>
       )}
 
       {activeTab === 'kuasai' && (

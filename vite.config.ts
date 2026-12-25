@@ -25,6 +25,9 @@ export default defineConfig({
           ) {
             return 'data-curriculum';
           }
+          if (id.includes('/src/games/data/gamesCatalog')) return 'data-games-catalog';
+          if (id.includes('/src/data/chapterMedia')) return 'data-chapter-media';
+          if (id.includes('/src/data/formulas')) return 'data-formulas';
           if (id.includes('/src/games/core/')) return 'games-core';
           return undefined;
         },

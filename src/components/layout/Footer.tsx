@@ -112,7 +112,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/alatan?tab=flashcard" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                <Link to="/alatan?tab=kad" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
                   Kad Imbas Mnemonik
                 </Link>
               </li>
@@ -124,6 +124,11 @@ export function Footer() {
               Bantuan &amp; Ibu Bapa
             </h3>
             <ul className="space-y-2 text-xs font-medium">
+              <li>
+                <Link to="/info#mula" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
+                  Panduan Mula Pantas
+                </Link>
+              </li>
               <li>
                 <Link to="/info#panduan" className="hover:underline" style={{ color: 'var(--footer-ink)' }}>
                   Panduan Ibu Bapa

@@ -53,15 +53,15 @@ export function LabFrame({
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      {/* Lab Header */}
+      {/* Lab Header: Full-width title row so headings never wrap into narrow columns */}
       <div
-        className="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-3 p-4 sm:p-5"
         style={{
           borderBottom: '1px solid var(--border-subtle)',
           backgroundColor: 'var(--bg-elevated)',
         }}
       >
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
           <div
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
             style={{
@@ -71,17 +71,17 @@ export function LabFrame({
           >
             <FlaskConical className="h-5 w-5" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3
-                className="text-base sm:text-lg font-bold leading-snug"
+                className="min-w-0 text-base leading-snug font-bold sm:text-lg"
                 style={{ color: 'var(--ink-primary)' }}
               >
                 {title}
               </h3>
               {formStyle && (
                 <span
-                  className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  className="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
                   style={{
                     backgroundColor: formStyle.bg,
                     color: formStyle.color,
@@ -93,7 +93,7 @@ export function LabFrame({
             </div>
             {dlpMode && titleEn && (
               <p
-                className="mt-0.5 text-xs sm:text-sm font-medium"
+                className="mt-0.5 text-xs font-medium sm:text-sm"
                 style={{ color: 'var(--ink-muted)' }}
               >
                 {titleEn}
@@ -103,50 +103,52 @@ export function LabFrame({
         </div>
 
         {/* Status & Actions */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
-          {statusSlot && <div className="flex items-center">{statusSlot}</div>}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {statusSlot ? <div className="flex min-w-0 flex-wrap items-center gap-2">{statusSlot}</div> : <span />}
 
-          {onReset && (
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-muted)',
-                color: 'var(--ink-primary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Set Semula</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {onReset && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm"
+                style={{
+                  backgroundColor: 'var(--bg-muted)',
+                  color: 'var(--ink-primary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Set Semula</span>
+              </button>
+            )}
 
-          {onComplete && (
-            <button
-              type="button"
-              onClick={handleComplete}
-              title="Sahkan bahawa anda telah menjalankan simulasi dan mencatat pemerhatian eksperimen ini."
-              aria-label={
-                completed
-                  ? 'Pemerhatian eksperimen telah disahkan'
-                  : 'Sahkan pemerhatian eksperimen selepas menjalankan simulasi'
-              }
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: completed ? 'var(--success-soft)' : 'var(--accent-primary)',
-                color: completed ? 'var(--success)' : 'var(--ink-on-accent)',
-                border: completed
-                  ? '1px solid var(--success)'
-                  : '1px solid transparent',
-              }}
-            >
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {completed ? 'Pemerhatian Disahkan' : 'Sahkan Pemerhatian Eksperimen'}
-              </span>
-            </button>
-          )}
+            {onComplete && (
+              <button
+                type="button"
+                onClick={handleComplete}
+                title="Sahkan bahawa anda telah menjalankan simulasi dan mencatat pemerhatian eksperimen ini."
+                aria-label={
+                  completed
+                    ? 'Pemerhatian eksperimen telah disahkan'
+                    : 'Sahkan pemerhatian eksperimen selepas menjalankan simulasi'
+                }
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm"
+                style={{
+                  backgroundColor: completed ? 'var(--success-soft)' : 'var(--accent-primary)',
+                  color: completed ? 'var(--success)' : 'var(--ink-on-accent)',
+                  border: completed
+                    ? '1px solid var(--success)'
+                    : '1px solid transparent',
+                }}
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {completed ? 'Pemerhatian Disahkan' : 'Sahkan Pemerhatian Eksperimen'}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

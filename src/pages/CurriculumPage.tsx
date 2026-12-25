@@ -1,10 +1,11 @@
-import { Film, FlaskConical, Image as ImageIcon, Search } from 'lucide-react';
+import { ArrowRight, Film, FlaskConical, Image as ImageIcon, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../data';
 import { getChapterMedia } from '../data/chapterMedia';
 import { computeChapterMastery, getChapterMasteryStatus } from '../lib/mastery';
+import { getSmartNextAction } from '../lib/studyGuide';
 import type { ChapterMasteryStatus, FormLevel } from '../types/science';
 
 function ChapterThumbnail({
@@ -154,15 +155,82 @@ export function CurriculumPage() {
     { value: 3, label: `Tingkatan 3 (${form3Chapters.length || 10})` },
   ];
 
+  const smartAction = getSmartNextAction(progress, prefs, allChapters);
+
+  const resetSearchAndFilters = () => {
+    setQuery('');
+    setOnlyLabs(false);
+    setOnlyReview(false);
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
-          Kurikulum Sains KSSM
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-          Pilih bab untuk belajar menggunakan rajah interaktif, analogi harian, makmal maya, dan latihan bertahap UASA.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--ink-primary)' }}>
+            Kurikulum Sains KSSM
+          </h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            Pilih bab untuk belajar menggunakan rajah interaktif, analogi harian, makmal maya, dan latihan bertahap UASA.
+          </p>
+        </div>
+
+        <Link
+          to="/info#mula"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-xs font-bold transition-colors hover:underline sm:text-sm"
+          style={{ color: 'var(--accent-primary)' }}
+        >
+          <span>Baru mula? Lihat Panduan Mula</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div
+        className="flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between"
+        style={{
+          backgroundColor: 'var(--bg-mint)',
+          borderColor: 'var(--border-strong)',
+        }}
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="text-xs font-extrabold uppercase"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              Cadangan Seterusnya
+            </span>
+            <span
+              className="rounded-md px-2 py-0.5 text-xs font-bold"
+              style={{
+                backgroundColor:
+                  smartAction.kind === 'rescue'
+                    ? 'var(--danger-soft)'
+                    : 'var(--bg-surface)',
+                color:
+                  smartAction.kind === 'rescue'
+                    ? 'var(--danger)'
+                    : 'var(--accent-forest)',
+              }}
+            >
+              {smartAction.badge}
+            </span>
+          </div>
+          <p className="text-sm font-extrabold sm:text-base" style={{ color: 'var(--ink-primary)' }}>
+            {smartAction.title}
+          </p>
+          <p className="tabular-nums text-xs" style={{ color: 'var(--ink-secondary)' }}>
+            {smartAction.subtitle}
+          </p>
+        </div>
+
+        <Link
+          to={smartAction.to}
+          className="pill-cta min-h-[44px] w-full shrink-0 px-5 py-2.5 text-xs sm:w-auto"
+        >
+          <span>{smartAction.ctaLabel}</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </Link>
       </div>
 
       <div
@@ -263,14 +331,26 @@ export function CurriculumPage() {
 
       {filteredChapters.length === 0 ? (
         <div
-          className="rounded-2xl border p-8 text-center text-sm"
+          className="space-y-4 rounded-2xl border p-8 text-center text-sm"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-subtle)',
             color: 'var(--ink-muted)',
           }}
         >
-          Tiada bab ditemui bagi carian atau penapis ini.
+          <p>Tiada bab ditemui bagi carian atau penapis ini.</p>
+          <button
+            type="button"
+            onClick={resetSearchAndFilters}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border px-5 py-2.5 text-xs font-extrabold transition-colors"
+            style={{
+              backgroundColor: 'var(--accent-primary)',
+              borderColor: 'var(--accent-primary)',
+              color: 'var(--ink-on-accent)',
+            }}
+          >
+            Kosongkan Carian &amp; Penapis
+          </button>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

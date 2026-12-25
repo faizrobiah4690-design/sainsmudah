@@ -55,7 +55,18 @@ export function LabsHubPage() {
     return LAB_LIST.filter((lab) => lab.form === formFilter);
   }, [formFilter]);
 
-  const activeLab = LAB_METADATA[selectedLabId] ?? visibleLabs[0] ?? LAB_LIST[0];
+  useEffect(() => {
+    if (visibleLabs.length === 0) return;
+    if (!visibleLabs.some((lab) => lab.id === selectedLabId)) {
+      setSelectedLabId(visibleLabs[0].id);
+    }
+  }, [visibleLabs, selectedLabId]);
+
+  const activeLab =
+    visibleLabs.find((lab) => lab.id === selectedLabId) ??
+    visibleLabs[0] ??
+    LAB_METADATA[selectedLabId] ??
+    LAB_LIST[0];
 
   const parentChapter = useMemo(() => {
     if (!activeLab) return undefined;
@@ -85,11 +96,18 @@ export function LabsHubPage() {
               <button
                 key={String(lvl)}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setFormFilter(lvl);
                   setSelectedForm(lvl);
+                  if (lvl !== 'all') {
+                    const firstInForm = LAB_LIST.find((lab) => lab.form === lvl);
+                    if (firstInForm && LAB_METADATA[selectedLabId]?.form !== lvl) {
+                      setSelectedLabId(firstInForm.id);
+                    }
+                  }
                 }}
-                className="rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm"
+                className="min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors sm:text-sm"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
                   borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',

@@ -8,7 +8,7 @@ type ToolTab = 'formula' | 'kps' | 'kad';
 
 function parseTab(raw: string | null): ToolTab {
   if (raw === 'kps') return 'kps';
-  if (raw === 'kad') return 'kad';
+  if (raw === 'kad' || raw === 'flashcard') return 'kad';
   return 'formula';
 }
 

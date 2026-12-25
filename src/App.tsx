@@ -4,7 +4,8 @@ import { Route, Routes } from 'react-router-dom';
 import { Footer } from './components/layout/Footer';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Navbar } from './components/layout/Navbar';
-import { SainsBotDrawer } from './components/learning/SainsBotDrawer';
+import { ScrollToTop } from './components/layout/ScrollToTop';
+import { SainsBotLauncher } from './components/learning/SainsBotLauncher';
 import { AppProvider } from './context/AppContext';
 import { isChunkLoadError, lazyWithRetry } from './lib/lazyWithRetry';
 import { HomePage } from './pages/HomePage';
@@ -146,8 +147,20 @@ export default function App() {
           color: 'var(--ink-primary)',
         }}
       >
+        <a
+          href="#kandungan-utama"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:px-4 focus:py-2 focus:text-xs focus:font-extrabold"
+          style={{
+            backgroundColor: 'var(--accent-primary)',
+            color: 'var(--ink-on-accent)',
+            boxShadow: 'var(--shadow-md)',
+          }}
+        >
+          Langkau ke kandungan utama
+        </a>
+        <ScrollToTop />
         <Navbar />
-        <main className="flex-1">
+        <main id="kandungan-utama" className="flex-1">
           <RouteErrorBoundary>
             <Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
@@ -171,7 +184,7 @@ export default function App() {
         </main>
         <Footer />
         <MobileBottomNav />
-        <SainsBotDrawer />
+        <SainsBotLauncher />
       </div>
     </AppProvider>
   );

@@ -2,6 +2,7 @@ import { ExternalLink, Film, Image as ImageIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getChapterMedia } from '../../data/chapterMedia';
 import type { FormLevel } from '../../types/science';
+import { BrollVideoPlayer } from './BrollVideoPlayer';
 
 interface ChapterMediaGalleryProps {
   chapterId: string;
@@ -167,15 +168,21 @@ export function ChapterMediaGallery({
   const media = getChapterMedia(chapterId);
   const [mode, setMode] = useState<MediaMode>('photo');
   const [imgError, setImgError] = useState(false);
-  const [videoError, setVideoError] = useState(false);
+  const [isBrollPlaying, setIsBrollPlaying] = useState(false);
   const [showOriginalPlantPhoto, setShowOriginalPlantPhoto] = useState(false);
 
   useEffect(() => {
     setMode('photo');
     setImgError(false);
-    setVideoError(false);
+    setIsBrollPlaying(false);
     setShowOriginalPlantPhoto(false);
   }, [chapterId]);
+
+  useEffect(() => {
+    if (mode !== 'video') {
+      setIsBrollPlaying(false);
+    }
+  }, [mode]);
 
   if (!media) return null;
 
@@ -357,47 +364,16 @@ export function ChapterMediaGallery({
           </div>
         ) : (
           <div className="space-y-3">
-            <div
-              className="relative aspect-video w-full overflow-hidden rounded-xl border"
-              style={{
-                backgroundColor: 'var(--bg-muted)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              {!videoError ? (
-                <video
-                  key={media.broll.videoUrl}
-                  src={media.broll.videoUrl}
-                  poster={media.broll.posterUrl}
-                  controls
-                  muted
-                  playsInline
-                  loop
-                  preload="metadata"
-                  onError={() => setVideoError(true)}
-                  className="h-full w-full object-cover"
-                >
-                  Pelayar anda tidak menyokong pemain video HTML5.
-                </video>
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center">
-                  <Film className="h-8 w-8" style={{ color: formColor }} aria-hidden="true" />
-                  <p className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
-                    Video B-roll tidak dapat dimuatkan di pelayar ini.
-                  </p>
-                  <a
-                    href={media.broll.sourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-bold hover:underline"
-                    style={{ color: 'var(--accent-primary)' }}
-                  >
-                    <span>Tonton di Arkib Rasmi</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </div>
-              )}
-            </div>
+            <BrollVideoPlayer
+              videoUrl={media.broll.videoUrl}
+              posterUrl={media.broll.posterUrl}
+              title={media.broll.title}
+              sourceUrl={media.broll.sourceUrl}
+              accentColor={formColor}
+              isPlaying={isBrollPlaying}
+              onPlay={() => setIsBrollPlaying(true)}
+              onStop={() => setIsBrollPlaying(false)}
+            />
 
             <div
               className="rounded-xl border p-3.5 text-sm"
