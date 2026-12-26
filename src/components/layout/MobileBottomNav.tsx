@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardCheck, Gamepad2, Home, LayoutGrid } from 'lucide-react';
+import { ClipboardCheck, Gamepad2, Home, LayoutGrid, Store } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
@@ -11,10 +11,10 @@ const LazyQuickSearchModal = lazyWithRetry(() =>
 );
 
 const MOBILE_ITEMS = [
-  { to: '/', label: 'Utama', icon: Home, end: true },
-  { to: '/kurikulum', label: 'Bab', icon: BookOpen, end: false },
-  { to: '/permainan', label: 'Permainan', icon: Gamepad2, end: false },
+  { to: '/', label: 'Laluan A', icon: Home, end: true },
+  { to: '/kedai', label: 'Kedai', icon: Store, end: false },
   { to: '/uasa', label: 'UASA', icon: ClipboardCheck, end: false },
+  { to: '/permainan', label: 'Main', icon: Gamepad2, end: false },
 ];
 
 export function MobileBottomNav() {
@@ -81,7 +81,7 @@ export function MobileBottomNav() {
             >
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span>Menu</span>
+            <span>Teroka</span>
           </button>
         </div>
       </nav>

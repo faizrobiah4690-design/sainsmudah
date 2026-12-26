@@ -1,11 +1,13 @@
 import type {
   AppPreferences,
   ChapterProgress,
+  DailyPaceMinutes,
   FlashcardConfidence,
   FontScale,
   FormLevel,
   GameDifficulty,
   GameLevelProgress,
+  ScientistAvatarId,
   StudentProfile,
   UasaAttempt,
   UserProgress,
@@ -97,6 +99,36 @@ function sanitizeFontScale(value: unknown): FontScale {
   return value === 'large' || value === 'xlarge' ? value : 'normal';
 }
 
+const VALID_AVATAR_IDS = new Set<ScientistAvatarId>([
+  'atom',
+  'microscope',
+  'rocket',
+  'flask',
+  'dna',
+  'crown',
+]);
+
+function sanitizeDailyPace(value: unknown): DailyPaceMinutes {
+  if (value === 10 || value === 15 || value === 20) return value;
+  return 15;
+}
+
+function sanitizeOwnedAvatars(raw: unknown): ScientistAvatarId[] {
+  const list: ScientistAvatarId[] = ['atom'];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (
+        typeof item === 'string' &&
+        VALID_AVATAR_IDS.has(item as ScientistAvatarId) &&
+        !list.includes(item as ScientistAvatarId)
+      ) {
+        list.push(item as ScientistAvatarId);
+      }
+    }
+  }
+  return list;
+}
+
 export function createDefaultProgress(): UserProgress {
   return {
     studentName: 'Pelajar Hebat',
@@ -115,6 +147,12 @@ export function createDefaultProgress(): UserProgress {
     diagnosticWeakIds: [],
     diagnosticCompleted: false,
     gameProgress: {},
+    onboardingCompleted: false,
+    dailyMinutesGoal: 15,
+    streakFreezes: 0,
+    hintTokens: 2,
+    ownedAvatars: ['atom'],
+    equippedAvatar: 'atom',
   };
 }
 
@@ -180,7 +218,7 @@ function sanitizeChapterProgress(raw: unknown): Record<string, ChapterProgress> 
       }
     }
 
-    result[chapterId] = {
+    const chapterRecord: ChapterProgress = {
       lessonsRead,
       quizAnswers,
       labCompleted: Boolean(entry.labCompleted),
@@ -190,6 +228,21 @@ function sanitizeChapterProgress(raw: unknown): Record<string, ChapterProgress> 
           : 0,
       lastVisited: typeof entry.lastVisited === 'string' ? entry.lastVisited : '',
     };
+
+    if (typeof entry.bossCompleted === 'boolean') {
+      chapterRecord.bossCompleted = entry.bossCompleted;
+    }
+    if (
+      typeof entry.bossBestStars === 'number' &&
+      Number.isFinite(entry.bossBestStars)
+    ) {
+      chapterRecord.bossBestStars = Math.max(
+        0,
+        Math.min(3, Math.floor(entry.bossBestStars)),
+      );
+    }
+
+    result[chapterId] = chapterRecord;
   }
 
   return result;
@@ -332,6 +385,27 @@ function sanitizeProgress(raw: unknown): UserProgress | null {
       : [],
     diagnosticCompleted: Boolean(raw.diagnosticCompleted),
     gameProgress: sanitizeGameProgress(raw.gameProgress),
+    onboardingCompleted: Boolean(raw.onboardingCompleted),
+    dailyMinutesGoal: sanitizeDailyPace(raw.dailyMinutesGoal),
+    streakFreezes:
+      typeof raw.streakFreezes === 'number' && Number.isFinite(raw.streakFreezes)
+        ? Math.max(0, Math.floor(raw.streakFreezes))
+        : 0,
+    hintTokens:
+      typeof raw.hintTokens === 'number' && Number.isFinite(raw.hintTokens)
+        ? Math.max(0, Math.floor(raw.hintTokens))
+        : 2,
+    ownedAvatars: sanitizeOwnedAvatars(raw.ownedAvatars),
+    equippedAvatar: (() => {
+      const owned = sanitizeOwnedAvatars(raw.ownedAvatars);
+      if (
+        typeof raw.equippedAvatar === 'string' &&
+        owned.includes(raw.equippedAvatar as ScientistAvatarId)
+      ) {
+        return raw.equippedAvatar as ScientistAvatarId;
+      }
+      return 'atom';
+    })(),
   };
 }
 
@@ -629,10 +703,14 @@ export function awardXpAndStreak(
     : null;
 
   let nextStreak = progress.streakDays;
+  let nextStreakFreezes = Math.max(0, progress.streakFreezes ?? 0);
   if (diff === null) {
     nextStreak = 1;
   } else if (diff === 1) {
     nextStreak = Math.max(1, progress.streakDays + 1);
+  } else if (diff === 2 && nextStreakFreezes > 0) {
+    nextStreak = Math.max(1, progress.streakDays + 1);
+    nextStreakFreezes -= 1;
   } else if (diff > 1) {
     nextStreak = 1;
   } else if (diff === 0 && nextStreak === 0) {
@@ -648,6 +726,7 @@ export function awardXpAndStreak(
     xp: Math.max(0, progress.xp + Math.round(xpDelta)),
     coins: Math.max(0, progress.coins + Math.round(coinDelta)),
     streakDays: nextStreak,
+    streakFreezes: nextStreakFreezes,
     lastActiveDate: today,
     dailyDate: today,
     dailyCompletedToday: nextDailyCount,

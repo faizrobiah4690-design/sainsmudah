@@ -120,6 +120,8 @@ export interface ChapterProgress {
   labCompleted: boolean;
   mastery: number;
   lastVisited: string;
+  bossCompleted?: boolean;
+  bossBestStars?: number;
 }
 
 export interface UasaAttempt {
@@ -183,6 +185,33 @@ export interface GameLevelProgress {
   lastPlayed: string;
 }
 
+export type DailyPaceMinutes = 10 | 15 | 20;
+
+export type ScientistAvatarId =
+  | 'atom'
+  | 'microscope'
+  | 'rocket'
+  | 'flask'
+  | 'dna'
+  | 'crown';
+
+export type ShopItemId =
+  | 'streak-freeze'
+  | 'hint-pack'
+  | 'avatar-microscope'
+  | 'avatar-rocket'
+  | 'avatar-flask'
+  | 'avatar-dna'
+  | 'avatar-crown';
+
+export interface ScientistRank {
+  id: string;
+  title: string;
+  minXp: number;
+  nextMinXp: number | null;
+  badgeTone: 'primary' | 'f2' | 'f3' | 'gold';
+}
+
 export interface UserProgress {
   studentName: string;
   xp: number;
@@ -200,6 +229,12 @@ export interface UserProgress {
   diagnosticWeakIds: string[];
   diagnosticCompleted: boolean;
   gameProgress: Record<string, GameLevelProgress>;
+  onboardingCompleted: boolean;
+  dailyMinutesGoal: DailyPaceMinutes;
+  streakFreezes: number;
+  hintTokens: number;
+  ownedAvatars: ScientistAvatarId[];
+  equippedAvatar: ScientistAvatarId;
 }
 
 export type BadgeCategory = 'asas' | 'makmal' | 'cabaran' | 'uasa';

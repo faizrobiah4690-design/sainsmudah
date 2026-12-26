@@ -1,10 +1,13 @@
 import {
   Atom,
   BarChart3,
+  BookOpen,
   ChevronDown,
   Coins,
   Compass,
   Flame,
+  FlaskConical,
+  Gamepad2,
   Languages,
   Moon,
   Search,
@@ -26,20 +29,29 @@ const LazyQuickSearchModal = lazyWithRetry(() =>
 );
 
 const PRIMARY_NAV_LINKS = [
-  { to: '/', label: 'Utama', end: true },
-  { to: '/kurikulum', label: 'Kurikulum', end: false },
-  { to: '/makmal', label: 'Makmal', end: false },
-  { to: '/permainan', label: 'Permainan', end: false },
+  { to: '/', label: 'Laluan A', end: true },
+  { to: '/kedai', label: 'Kedai & Pangkat', end: false },
   { to: '/uasa', label: 'UASA', end: false },
-  { to: '/info', label: 'Panduan', end: false },
 ];
 
 const MORE_MENU_ITEMS = [
   {
-    to: '/info#mula',
-    label: 'Panduan Mula Pantas',
-    subtitle: 'Langkah mula dalam 2 minit',
-    icon: Compass,
+    to: '/kurikulum',
+    label: 'Kurikulum 32 Bab',
+    subtitle: 'Nota lengkap, infografik & kuiz',
+    icon: BookOpen,
+  },
+  {
+    to: '/makmal',
+    label: 'Makmal Maya',
+    subtitle: 'Simulasi eksperimen interaktif',
+    icon: FlaskConical,
+  },
+  {
+    to: '/permainan',
+    label: 'Arked Permainan',
+    subtitle: '7 permainan (77 tahap) Sains KSSM',
+    icon: Gamepad2,
   },
   {
     to: '/video',
@@ -71,9 +83,25 @@ const MORE_MENU_ITEMS = [
     subtitle: 'Lencana, PBD & sandaran JSON',
     icon: BarChart3,
   },
+  {
+    to: '/info',
+    label: 'Panduan Ibu Bapa & Mula',
+    subtitle: 'Langkah mula, FAQ & privasi tempatan',
+    icon: Compass,
+  },
 ];
 
-const MORE_ROUTE_PREFIXES = ['/video', '/diagnostik', '/cabaran', '/alatan', '/kemajuan'];
+const MORE_ROUTE_PREFIXES = [
+  '/kurikulum',
+  '/makmal',
+  '/permainan',
+  '/video',
+  '/diagnostik',
+  '/cabaran',
+  '/alatan',
+  '/kemajuan',
+  '/info',
+];
 
 const FONT_CYCLE: Record<FontScale, { next: FontScale; label: string; aria: string }> = {
   normal: { next: 'large', label: 'A', aria: 'Saiz teks normal. Klik untuk besarkan teks.' },
@@ -219,7 +247,7 @@ export function Navbar() {
                       : 'var(--ink-secondary)',
                 }}
               >
-                <span>Lagi</span>
+                <span>Teroka</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${moreOpen ? 'rotate-180' : ''}`}
                   aria-hidden="true"

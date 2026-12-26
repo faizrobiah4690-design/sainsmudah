@@ -32,15 +32,22 @@ import {
   type ImportProgressResult,
   type ProfilesStore,
 } from '../lib/storage';
+import {
+  getDailyTargetForPace,
+  purchaseShopItem,
+} from '../lib/tuition';
 import type {
   AppPreferences,
   ChapterProgress,
+  DailyPaceMinutes,
   FlashcardConfidence,
   FontScale,
   FormLevel,
   GameDifficulty,
   GameId,
   GameLevelProgress,
+  ScientistAvatarId,
+  ShopItemId,
   StudentProfile,
   UasaAttempt,
   UserProgress,
@@ -78,7 +85,17 @@ interface AppContextValue {
     score: number,
     stars: number,
     won: boolean,
+    linkedChapterIds?: string[],
   ) => void;
+  completeOnboarding: (opts: {
+    studentName?: string;
+    form: FormLevel;
+    dailyMinutes: DailyPaceMinutes;
+  }) => void;
+  markBossCompleted: (chapterId: string, stars: number) => void;
+  buyShopItem: (itemId: ShopItemId) => { ok: boolean; message: string };
+  equipAvatar: (avatarId: ScientistAvatarId) => void;
+  consumeHintToken: () => boolean;
   exportBackup: () => string;
   importBackup: (json: string) => ImportProgressResult;
   resetProgress: () => void;
@@ -419,6 +436,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       score: number,
       stars: number,
       won: boolean,
+      linkedChapterIds?: string[],
     ) => {
       setProgress((prev) => {
         const key = `${gameId}:${levelNumber}`;
@@ -459,8 +477,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
               : 10
           : 2;
 
+        let nextChapters = prev.chapters;
+        if (won && Array.isArray(linkedChapterIds) && linkedChapterIds.length > 0) {
+          nextChapters = { ...prev.chapters };
+          for (const chapterId of linkedChapterIds) {
+            if (!getChapterById(chapterId)) continue;
+            const currentChapter = nextChapters[chapterId] ?? createEmptyChapterProgress();
+            const bestBossStars = Math.max(currentChapter.bossBestStars ?? 0, safeStars);
+            nextChapters[chapterId] = withRecomputedMastery(chapterId, {
+              ...currentChapter,
+              bossCompleted: true,
+              bossBestStars: bestBossStars,
+            });
+          }
+        }
+
         const nextBase: UserProgress = {
           ...prev,
+          chapters: nextChapters,
           gameProgress: {
             ...prev.gameProgress,
             [key]: updatedEntry,
@@ -472,6 +506,83 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const completeOnboarding = useCallback(
+    (opts: { studentName?: string; form: FormLevel; dailyMinutes: DailyPaceMinutes }) => {
+      const targetActivities = getDailyTargetForPace(opts.dailyMinutes);
+      setPrefs((prev) => ({
+        ...prev,
+        selectedForm: opts.form,
+      }));
+      setProgress((prev) => {
+        const cleanName =
+          typeof opts.studentName === 'string' && opts.studentName.trim().length > 0
+            ? opts.studentName.trim().slice(0, 32)
+            : prev.studentName;
+        return {
+          ...prev,
+          studentName: cleanName,
+          onboardingCompleted: true,
+          dailyMinutesGoal: opts.dailyMinutes,
+          dailyGoalTarget: targetActivities,
+        };
+      });
+    },
+    [],
+  );
+
+  const markBossCompleted = useCallback((chapterId: string, stars: number) => {
+    const safeStars = Math.max(1, Math.min(3, Math.round(stars)));
+    setProgress((prev) => {
+      const current = prev.chapters[chapterId] ?? createEmptyChapterProgress();
+      const firstClear = !current.bossCompleted;
+      const updatedChapter = withRecomputedMastery(chapterId, {
+        ...current,
+        bossCompleted: true,
+        bossBestStars: Math.max(current.bossBestStars ?? 0, safeStars),
+      });
+      const nextBase: UserProgress = {
+        ...prev,
+        chapters: {
+          ...prev.chapters,
+          [chapterId]: updatedChapter,
+        },
+      };
+      return firstClear
+        ? awardXpAndStreak(nextBase, 50, new Date(), 25, true)
+        : awardXpAndStreak(nextBase, 15, new Date(), 8, true);
+    });
+  }, []);
+
+  const buyShopItem = useCallback(
+    (itemId: ShopItemId): { ok: boolean; message: string } => {
+      const result = purchaseShopItem(progress, itemId);
+      if (result.ok) {
+        setProgress(result.progress);
+      }
+      return { ok: result.ok, message: result.message };
+    },
+    [progress],
+  );
+
+  const equipAvatar = useCallback((avatarId: ScientistAvatarId) => {
+    setProgress((prev) => {
+      if (!prev.ownedAvatars.includes(avatarId)) return prev;
+      return {
+        ...prev,
+        equippedAvatar: avatarId,
+      };
+    });
+  }, []);
+
+  const consumeHintToken = useCallback((): boolean => {
+    if ((progress.hintTokens ?? 0) <= 0) return false;
+    setProgress((prev) => ({
+      ...prev,
+      hintTokens: Math.max(0, (prev.hintTokens ?? 0) - 1),
+    }));
+    return true;
+  }, [progress.hintTokens]);
 
   const exportBackup = useCallback(() => {
     return exportProgressJson(progress, prefs);
@@ -564,6 +675,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rateFlashcard,
       recordChallengeResult,
       recordGameResult,
+      completeOnboarding,
+      markBossCompleted,
+      buyShopItem,
+      equipAvatar,
+      consumeHintToken,
       exportBackup,
       importBackup,
       resetProgress,
@@ -598,6 +714,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rateFlashcard,
       recordChallengeResult,
       recordGameResult,
+      completeOnboarding,
+      markBossCompleted,
+      buyShopItem,
+      equipAvatar,
+      consumeHintToken,
       exportBackup,
       importBackup,
       resetProgress,

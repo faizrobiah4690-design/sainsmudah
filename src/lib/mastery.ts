@@ -66,7 +66,9 @@ export function computeChapterMastery(
     weighted = lessonRatio * 0.4 + quizRatio * 0.6;
   }
 
-  return Math.max(0, Math.min(100, Math.round(weighted * 100)));
+  const base = Math.round(weighted * 100);
+  const bossBonus = progress.bossCompleted ? 15 : 0;
+  return Math.max(0, Math.min(100, base + bossBonus));
 }
 
 /**
@@ -195,7 +197,8 @@ export function hasChapterAttempt(progress: ChapterProgress | undefined): boolea
   return (
     Object.keys(progress.quizAnswers).length > 0 ||
     progress.labCompleted ||
-    progress.lessonsRead.length > 0
+    progress.lessonsRead.length > 0 ||
+    Boolean(progress.bossCompleted)
   );
 }
 

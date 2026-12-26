@@ -613,6 +613,8 @@ export function GamesHubPage() {
 
   const handleCompleteRun = useCallback(
     (result: GameRunResult) => {
+      const game = getGameById(result.gameId);
+      const level = game?.levels.find((item) => item.levelNumber === result.levelNumber);
       recordGameResult(
         result.gameId,
         result.levelNumber,
@@ -620,6 +622,7 @@ export function GamesHubPage() {
         result.score,
         result.stars,
         result.won,
+        level?.chapterIds,
       );
     },
     [recordGameResult],

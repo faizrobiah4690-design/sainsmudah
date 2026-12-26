@@ -35,6 +35,11 @@ import {
   hasChapterAttempt,
 } from '../lib/mastery';
 import { getSmartNextAction } from '../lib/studyGuide';
+import {
+  buildParentWhatsappReport,
+  computeRoadToAProgress,
+  getScientistRank,
+} from '../lib/tuition';
 import type { Chapter, FormLevel } from '../types/science';
 
 function getHeatmapTone(mastery: number): { bg: string; border: string; color: string } {
@@ -153,20 +158,13 @@ export function ProgressPage() {
     setStatusMessage({ ok: true, text: 'Profil telah dipadam.' });
   };
 
+  const whatsappReportText = buildParentWhatsappReport(progress, prefs, scopedChapters);
+  const scientistRank = getScientistRank(progress.xp);
+  const roadSummary = computeRoadToAProgress(scopedChapters, progress, prefs);
+
   const handleCopyWhatsappSummary = async () => {
-    const lines = [
-      `Ringkasan SainsMudah (${progress.studentName})`,
-      `Tingkatan: ${formLabel}`,
-      `Anggaran PBD (Kendiri): TP${pbdEstimate.level} - ${pbdEstimate.label}`,
-      `Bab Dikuasai (>=82%): ${masteredCount} / ${scopedChapters.length}`,
-      `Bab Perlu Ulang Kaji: ${report.weakChapters.length}`,
-      `Bab Belum Dimulakan: ${report.unattemptedChaptersCount}`,
-      `Gred Terbaik UASA: ${report.bestUasaGrade}`,
-      `Bintang Permainan: ${gameTotalStars} (${gameLevelsCleared} tahap selesai)`,
-      'Nota: Anggaran kendiri berdasarkan latihan aplikasi, bukan gred rasmi guru sekolah.',
-    ];
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await navigator.clipboard.writeText(whatsappReportText);
       setStatusMessage({ ok: true, text: 'Ringkasan WhatsApp berjaya disalin.' });
     } catch {
       setStatusMessage({
@@ -555,14 +553,38 @@ export function ProgressPage() {
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Cetak / Simpan PDF Laporan</span>
           </button>
-          <button
-            type="button"
-            onClick={() => void handleCopyWhatsappSummary()}
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(whatsappReportText)}`}
+            target="_blank"
+            rel="noopener noreferrer"
             className="pill-cta min-h-[40px] px-3.5 py-2 text-xs"
           >
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Salin Ringkasan WhatsApp</span>
+            <span>Kongsi ke WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => void handleCopyWhatsappSummary()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--accent-primary)',
+            }}
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Salin Teks WhatsApp</span>
           </button>
+          <span
+            className="tabular-nums inline-flex min-h-[40px] items-center rounded-full border px-3 py-1.5 text-xs font-extrabold"
+            style={{
+              backgroundColor: 'var(--bg-mint)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--accent-forest)',
+            }}
+          >
+            {scientistRank.title} · {roadSummary.bossesDefeated}/{scopedChapters.length} Boss
+          </span>
         </div>
 
         <div className="no-print flex w-full flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>

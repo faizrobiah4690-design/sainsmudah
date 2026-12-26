@@ -1,8 +1,10 @@
 import { CheckCircle2, Eye, HelpCircle, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useApp } from '../../context/AppContext';
 import { scoreStructuredAnswer } from '../../lib/mastery';
 import type { QuizQuestion, QuizTier } from '../../types/science';
 import { ReadAloudButton } from './ReadAloudButton';
+import { ScaffoldedAnswerBuilder } from './ScaffoldedAnswerBuilder';
 
 interface TieredQuizProps {
   questions: QuizQuestion[];
@@ -131,6 +133,7 @@ function QuestionCard({
   dlpMode,
   onRecordAnswer,
 }: QuestionCardProps) {
+  const { progress, consumeHintToken } = useApp();
   const [showHint, setShowHint] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [mcqWrongPicks, setMcqWrongPicks] = useState<number[]>([]);
@@ -495,35 +498,17 @@ function QuestionCard({
       )}
 
       {isStructured && (
-        <div className="mt-4 space-y-3">
-          <textarea
-            value={structuredText}
-            onChange={(e) => setStructuredText(e.target.value)}
-            disabled={submitted}
-            rows={3}
-            placeholder="Taip jawapan anda dengan kata kunci sains yang tepat..."
-            className="w-full rounded-xl border p-3 text-sm"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              borderColor: 'var(--border-strong)',
-              color: 'var(--ink-primary)',
-            }}
-          />
-          {!submitted && (
-            <button
-              type="button"
-              disabled={structuredText.trim().length < 2}
-              onClick={handleStructuredSubmit}
-              className="rounded-xl px-4 py-2 text-sm font-bold transition-opacity disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--accent-primary)',
-                color: 'var(--ink-on-accent)',
-              }}
-            >
-              Semak Kata Kunci Pemeriksa
-            </button>
-          )}
-        </div>
+        <ScaffoldedAnswerBuilder
+          question={question}
+          value={structuredText}
+          onChange={setStructuredText}
+          disabled={submitted}
+          submitted={submitted}
+          defaultGuided
+          hintTokens={progress.hintTokens ?? 0}
+          onUseHintToken={consumeHintToken}
+          onSubmit={handleStructuredSubmit}
+        />
       )}
 
       {submitted && (

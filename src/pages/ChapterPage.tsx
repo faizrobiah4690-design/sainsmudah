@@ -191,6 +191,16 @@ export function ChapterPage() {
                 {chapter.titleEn}
               </p>
             )}
+            <div className="mt-3">
+              <Link
+                to={`/tuisyen/${chapter.id}`}
+                className="pill-cta min-h-[40px] px-4 py-2 text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Mula Mod Tuisyen 4-Langkah (10 Minit)</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
 
           <div

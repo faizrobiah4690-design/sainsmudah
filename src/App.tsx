@@ -22,6 +22,12 @@ const GamesHubPage = lazyWithRetry(() =>
 const ChapterPage = lazyWithRetry(() =>
   import('./pages/ChapterPage').then((m) => ({ default: m.ChapterPage })),
 );
+const TuitionSessionPage = lazyWithRetry(() =>
+  import('./pages/TuitionSessionPage').then((m) => ({ default: m.TuitionSessionPage })),
+);
+const ShopRanksPage = lazyWithRetry(() =>
+  import('./pages/ShopRanksPage').then((m) => ({ default: m.ShopRanksPage })),
+);
 const VideosHubPage = lazyWithRetry(() =>
   import('./pages/VideosHubPage').then((m) => ({ default: m.VideosHubPage })),
 );
@@ -170,6 +176,8 @@ export default function App() {
                 <Route path="/permainan" element={<GamesHubPage />} />
                 <Route path="/permainan/:gameId" element={<GamesHubPage />} />
                 <Route path="/bab/:id" element={<ChapterPage />} />
+                <Route path="/tuisyen/:chapterId" element={<TuitionSessionPage />} />
+                <Route path="/kedai" element={<ShopRanksPage />} />
                 <Route path="/video" element={<VideosHubPage />} />
                 <Route path="/makmal" element={<LabsHubPage />} />
                 <Route path="/diagnostik" element={<DiagnosticPage />} />

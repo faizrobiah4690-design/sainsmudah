@@ -12,6 +12,7 @@ import {
   Moon,
   Search,
   ShieldCheck,
+  Store,
   Sun,
   Target,
   Trophy,
@@ -279,6 +280,13 @@ export function MobileMenuDrawer({
               Mula Di Sini
             </h2>
             <div className="flex flex-col gap-0.5">
+              <DrawerLink
+                to="/kedai"
+                label="Kedai & Pangkat"
+                subtitle="Pelindung Streak, Token & Avatar"
+                icon={Store}
+                onClose={onClose}
+              />
               <DrawerLink
                 to="/info#mula"
                 label="Panduan Mula Pantas"
