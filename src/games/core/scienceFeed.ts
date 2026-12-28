@@ -1,4 +1,5 @@
 import { allChapters } from '../../data';
+import { balanceMcqQuestions, createSessionSeed } from '../../lib/answerShuffle';
 import type { Chapter, QuizQuestion } from '../../types/science';
 import type {
   ClassificationWave,
@@ -46,7 +47,10 @@ function seededRotate<T>(items: T[], seed: number): T[] {
   return [...items.slice(offset), ...items.slice(0, offset)];
 }
 
-export function getLevelQuestions(level: GameLevelSpec): ScienceGateQuestion[] {
+export function getLevelQuestions(
+  level: GameLevelSpec,
+  sessionSeed: string = createSessionSeed(`game-${level.form}-${level.levelNumber}`),
+): ScienceGateQuestion[] {
   const targetChapterSet = new Set(level.chapterIds);
   const directChapters = allChapters.filter((ch) => targetChapterSet.has(ch.id));
   const formChapters = allChapters.filter(
@@ -75,7 +79,7 @@ export function getLevelQuestions(level: GameLevelSpec): ScienceGateQuestion[] {
     appendUnique(collectQuestionsFromChapters(otherChapters));
   }
 
-  return result;
+  return balanceMcqQuestions(result, sessionSeed);
 }
 
 const CLASSIFICATION_WAVES: ClassificationWave[] = [

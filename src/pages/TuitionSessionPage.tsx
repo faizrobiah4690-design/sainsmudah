@@ -28,6 +28,8 @@ import { ScaffoldedAnswerBuilder } from '../components/learning/ScaffoldedAnswer
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
 import { getRecommendedGamesForChapter } from '../games/data/gamesCatalog';
+import { balanceMcqQuestions, createSessionSeed, seededRandom } from '../lib/answerShuffle';
+import { playGameFeel } from '../lib/gameFeel';
 import { computeChapterMastery, scoreStructuredAnswer } from '../lib/mastery';
 import type { Chapter, ChapterDeepNotes, QuizQuestion } from '../types/science';
 
@@ -42,16 +44,10 @@ const BEATS: Array<{ id: TuitionBeat; label: string; step: number }> = [
 
 function deterministicShuffle(items: string[], seedStr: string): string[] {
   const arr = [...items];
-  let seed = 0;
-  for (let i = 0; i < seedStr.length; i += 1) {
-    seed = (seed * 31 + seedStr.charCodeAt(i)) % 1000003;
-  }
+  const random = seededRandom(seedStr);
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1103515245 + 12345) % 2147483647;
-    const j = seed % (i + 1);
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
+    const j = Math.floor(random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
 }
@@ -123,9 +119,17 @@ export function TuitionSessionPage() {
     return idx >= 0 && idx < allChapters.length - 1 ? allChapters[idx + 1] : undefined;
   }, [chapter]);
 
+  const [sessionSeed, setSessionSeed] = useState(() => createSessionSeed('tuition'));
+  const sessionQuestions = useMemo(
+    () => (chapter ? balanceMcqQuestions(chapter.questions, `${sessionSeed}:${chapter.id}:latih`) : []),
+    [chapter, sessionSeed],
+  );
   const bossQuestions = useMemo(
-    () => (chapter ? buildBossQuestions(chapter) : []),
-    [chapter],
+    () =>
+      chapter
+        ? balanceMcqQuestions(buildBossQuestions(chapter), `${sessionSeed}:${chapter.id}:boss`)
+        : [],
+    [chapter, sessionSeed],
   );
 
   useEffect(() => {
@@ -171,14 +175,14 @@ export function TuitionSessionPage() {
     return () => window.clearInterval(timer);
   }, [bossActive, bossOutcome, bossRelaxMode]);
 
-  const currentQuestion = chapter?.questions[questionIndex];
+  const currentQuestion = sessionQuestions[questionIndex];
   const shuffledRights = useMemo(() => {
     if (!currentQuestion?.matchingPairs) return [];
     return deterministicShuffle(
       currentQuestion.matchingPairs.map((p) => p.right),
-      currentQuestion.id,
+      `${sessionSeed}:${currentQuestion.id}:matching`,
     );
-  }, [currentQuestion]);
+  }, [currentQuestion, sessionSeed]);
 
   if (!chapter) {
     return (
@@ -234,11 +238,13 @@ export function TuitionSessionPage() {
     if (!currentQuestion || qSubmitted || wrongPicks.includes(optIdx)) return;
     setSelectedOption(optIdx);
     if (optIdx === currentQuestion.correctIndex) {
+      playGameFeel('correct');
       setQCorrect(true);
       setQSubmitted(true);
       recordQuizAnswer(chapter.id, currentQuestion.id, true);
       return;
     }
+    playGameFeel('retry');
     const nextWrong = [...wrongPicks, optIdx];
     setWrongPicks(nextWrong);
     if (nextWrong.length >= 2) {
@@ -253,6 +259,7 @@ export function TuitionSessionPage() {
     const allCorrect = currentQuestion.matchingPairs.every(
       (pair) => pairMap[pair.left] === pair.right,
     );
+    playGameFeel(allCorrect ? 'correct' : 'retry');
     setQCorrect(allCorrect);
     setQSubmitted(true);
     recordQuizAnswer(chapter.id, currentQuestion.id, allCorrect);
@@ -262,12 +269,15 @@ export function TuitionSessionPage() {
     if (!currentQuestion) return;
     const evalRes = scoreStructuredAnswer(structuredText, currentQuestion.keywords ?? []);
     const pass = evalRes.scoreRatio >= 0.5;
+    playGameFeel(pass ? 'correct' : 'retry');
     setQCorrect(pass);
     setQSubmitted(true);
     recordQuizAnswer(chapter.id, currentQuestion.id, pass);
   };
 
   const startBossQuiz = () => {
+    setSessionSeed(createSessionSeed('tuition-boss'));
+    playGameFeel('hint');
     setBossActive(true);
     setBossIdx(0);
     setBossHp(100);
@@ -325,6 +335,7 @@ export function TuitionSessionPage() {
     if (!currentBossQ || bossFeedback || bossOutcome) return;
     const damage = Math.ceil(100 / Math.max(1, bossQuestions.length));
     const ok = optIdx === currentBossQ.correctIndex;
+    playGameFeel(ok ? (bossCombo >= 1 ? 'combo' : 'correct') : 'retry', bossCombo + 1);
     const nextHp = ok ? Math.max(0, bossHp - damage) : bossHp;
     const nextHearts = ok ? playerHearts : Math.max(0, playerHearts - 1);
     recordQuizAnswer(chapter.id, currentBossQ.id, ok);
@@ -336,6 +347,7 @@ export function TuitionSessionPage() {
     const damage = Math.ceil(100 / Math.max(1, bossQuestions.length));
     const evalRes = scoreStructuredAnswer(bossAnswerText, currentBossQ.keywords ?? []);
     const ok = evalRes.scoreRatio >= 0.5;
+    playGameFeel(ok ? 'correct' : 'retry');
     const nextHp = ok ? Math.max(0, bossHp - damage) : bossHp;
     const nextHearts = ok ? playerHearts : Math.max(0, playerHearts - 1);
     recordQuizAnswer(chapter.id, currentBossQ.id, ok);
@@ -349,6 +361,7 @@ export function TuitionSessionPage() {
       .filter((i) => i !== currentBossQ.correctIndex && !bossEliminated.includes(i));
     if (candidates.length === 0) return;
     if (!consumeHintToken()) return;
+    playGameFeel('hint');
     setBossEliminated((prev) => [...prev, candidates[0]]);
   };
 
@@ -793,7 +806,7 @@ export function TuitionSessionPage() {
                       type="button"
                       disabled={qSubmitted || isWrong}
                       onClick={() => handleMcqPick(i)}
-                      className="flex min-h-[48px] items-start gap-2.5 rounded-2xl border p-3.5 text-left text-sm font-semibold transition-colors"
+                      className={`sains-touch-option flex items-start gap-2.5 rounded-2xl border p-3.5 text-left text-sm font-semibold transition-colors ${qSubmitted && isAnswer ? 'sains-option-pop' : ''}`}
                       style={{ backgroundColor: bg, borderColor: border, color: 'var(--ink-primary)' }}
                     >
                       <span
@@ -911,7 +924,7 @@ export function TuitionSessionPage() {
 
           {qSubmitted && (
             <div
-              className="space-y-2.5 rounded-2xl border p-4 text-sm"
+              className="sains-feedback-rise space-y-2.5 rounded-2xl border p-4 text-sm"
               style={{
                 backgroundColor: qCorrect ? 'var(--success-soft)' : 'var(--danger-soft)',
                 borderColor: qCorrect ? 'var(--success)' : 'var(--danger)',
@@ -1218,7 +1231,7 @@ export function TuitionSessionPage() {
                         type="button"
                         disabled={eliminated || Boolean(bossFeedback)}
                         onClick={() => handleBossMcqAnswer(idx)}
-                        className="flex min-h-[48px] items-start gap-2.5 rounded-2xl border p-3.5 text-left text-sm font-semibold transition-colors disabled:opacity-35"
+                        className="sains-touch-option flex items-start gap-2.5 rounded-2xl border p-3.5 text-left text-sm font-semibold transition-colors disabled:opacity-35"
                         style={{
                           backgroundColor: 'var(--bg-canvas)',
                           borderColor: 'var(--border-subtle)',
@@ -1255,7 +1268,7 @@ export function TuitionSessionPage() {
 
               {bossFeedback && (
                 <div
-                  className="rounded-2xl border p-3.5 text-xs font-bold"
+                  className="sains-feedback-rise rounded-2xl border p-3.5 text-xs font-bold"
                   style={{
                     backgroundColor: bossFeedback.ok ? 'var(--success-soft)' : 'var(--danger-soft)',
                     borderColor: bossFeedback.ok ? 'var(--success)' : 'var(--danger)',

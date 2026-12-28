@@ -18,6 +18,8 @@ import { SainsBotAvatar } from '../components/learning/SainsBotAvatar';
 import { useApp } from '../context/AppContext';
 import { allChapters } from '../data';
 import { concreteFormOrFallback } from '../lib/adaptiveLearning';
+import { balanceMcqQuestions, createSessionSeed } from '../lib/answerShuffle';
+import { playGameFeel } from '../lib/gameFeel';
 import type { FormLevel, QuizQuestion } from '../types/science';
 
 type ChallengeMode = 'speed' | 'battle';
@@ -100,6 +102,7 @@ export function ChallengePage() {
   }, [formFilter]);
 
   const finishGame = (finalPlayerScore: number, finalBotScore: number, activeMode: ChallengeMode) => {
+    playGameFeel('complete');
     setPhase('summary');
     if (!resultSaved) {
       const wonBattle = activeMode === 'battle' && finalPlayerScore > finalBotScore;
@@ -123,7 +126,15 @@ export function ChallengePage() {
 
   const startChallenge = (chosenMode: ChallengeMode) => {
     const shuffled = shufflePool(mcqPool);
-    const selectedDeck = chosenMode === 'battle' ? shuffled.slice(0, 10) : shuffled;
+    const picked = chosenMode === 'battle' ? shuffled.slice(0, 10) : shuffled.slice(0, 30);
+    const balancedQuestions = balanceMcqQuestions(
+      picked.map((item) => item.question),
+      createSessionSeed(`challenge-${chosenMode}`),
+    );
+    const selectedDeck = picked.map((item, index) => ({
+      ...item,
+      question: balancedQuestions[index],
+    }));
     setMode(chosenMode);
     setDeck(selectedDeck);
     setIdx(0);
@@ -153,10 +164,12 @@ export function ChallengePage() {
     let nextBotScore = botScore;
 
     if (isCorrect) {
+      playGameFeel(combo >= 2 ? 'combo' : 'correct', combo + 1);
       nextPlayerScore = playerScore + 1;
       setPlayerScore(nextPlayerScore);
       setCombo((c) => c + 1);
     } else {
+      playGameFeel('retry');
       setCombo(0);
       setMissedItems((prev) => [...prev, currentItem]);
       if (mode === 'speed' && !calmMode) {
@@ -541,9 +554,9 @@ export function ChallengePage() {
                       {playerScore} mata
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                  <div role="progressbar" aria-label="Mata pelajar" aria-valuemin={0} aria-valuemax={battleTargetCount} aria-valuenow={playerScore} className="sains-progress-track mt-1.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--bg-muted)' }}>
                     <div
-                      className="h-full rounded-full"
+                      className="sains-progress-fill h-full rounded-full"
                       style={{
                         width: `${(playerScore / battleTargetCount) * 100}%`,
                         backgroundColor: 'var(--accent-primary)',
@@ -562,9 +575,9 @@ export function ChallengePage() {
                       {botScore} mata
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                  <div role="progressbar" aria-label="Mata SainsBot" aria-valuemin={0} aria-valuemax={battleTargetCount} aria-valuenow={botScore} className="sains-progress-track mt-1.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--bg-muted)' }}>
                     <div
-                      className="h-full rounded-full"
+                      className="sains-progress-fill h-full rounded-full"
                       style={{
                         width: `${(botScore / battleTargetCount) * 100}%`,
                         backgroundColor: 'var(--accent-bot)',
@@ -620,7 +633,7 @@ export function ChallengePage() {
                     type="button"
                     disabled={selectedOption !== null}
                     onClick={() => handleSelectAnswer(optIdx)}
-                    className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition-colors"
+                    className={`sains-touch-option flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${selectedOption !== null && isCorrect ? 'sains-option-pop' : ''}`}
                     style={{ backgroundColor: bg, borderColor: border, color: text }}
                   >
                     <span>
@@ -641,7 +654,8 @@ export function ChallengePage() {
             {selectedOption !== null && (
               <div className="mt-5 space-y-3">
                 <div
-                  className="rounded-2xl border p-3.5 text-xs leading-relaxed"
+                  aria-live="polite"
+                  className="sains-feedback-rise rounded-2xl border p-3.5 text-xs leading-relaxed"
                   style={{
                     backgroundColor: 'var(--bg-muted)',
                     borderColor: 'var(--border-subtle)',

@@ -2,6 +2,8 @@ import { CheckCircle2, Eye, HelpCircle, RotateCcw, Sparkles, XCircle } from 'luc
 import { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { quizNextStep, recommendedQuizTier } from '../../lib/adaptiveLearning';
+import { balanceMcqQuestions, createSessionSeed, seededRandom } from '../../lib/answerShuffle';
+import { playGameFeel } from '../../lib/gameFeel';
 import { scoreStructuredAnswer } from '../../lib/mastery';
 import type { QuizQuestion, QuizTier } from '../../types/science';
 import { ReadAloudButton } from './ReadAloudButton';
@@ -23,16 +25,10 @@ const TIER_FILTERS: Array<{ value: 'all' | QuizTier; label: string }> = [
 
 function deterministicShuffle(items: string[], seedStr: string): string[] {
   const arr = [...items];
-  let seed = 0;
-  for (let i = 0; i < seedStr.length; i += 1) {
-    seed = (seed * 31 + seedStr.charCodeAt(i)) % 1000003;
-  }
+  const random = seededRandom(seedStr);
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1103515245 + 12345) % 2147483647;
-    const j = seed % (i + 1);
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
+    const j = Math.floor(random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
 }
@@ -43,15 +39,20 @@ export function TieredQuiz({
   dlpMode,
   onRecordAnswer,
 }: TieredQuizProps) {
+  const [sessionSeed] = useState(() => createSessionSeed('tiered-quiz'));
+  const sessionQuestions = useMemo(
+    () => balanceMcqQuestions(questions, sessionSeed),
+    [questions, sessionSeed],
+  );
   const recommendedTier = recommendedQuizTier(questions, quizAnswers);
   const [tierFilter, setTierFilter] = useState<'all' | QuizTier>(() =>
     questions.some((question) => question.tier === recommendedTier) ? recommendedTier : 'all',
   );
 
   const filteredQuestions = useMemo(() => {
-    if (tierFilter === 'all') return questions;
-    return questions.filter((q) => q.tier === tierFilter);
-  }, [questions, tierFilter]);
+    if (tierFilter === 'all') return sessionQuestions;
+    return sessionQuestions.filter((q) => q.tier === tierFilter);
+  }, [sessionQuestions, tierFilter]);
 
   const correctCount = useMemo(
     () => questions.filter((q) => quizAnswers[q.id]?.correct).length,
@@ -117,6 +118,7 @@ export function TieredQuiz({
               question={question}
               savedResult={quizAnswers[question.id]}
               dlpMode={dlpMode}
+              sessionSeed={sessionSeed}
               onRecordAnswer={onRecordAnswer}
             />
           ))}
@@ -131,6 +133,7 @@ interface QuestionCardProps {
   question: QuizQuestion;
   savedResult?: { correct: boolean; attempts: number };
   dlpMode: boolean;
+  sessionSeed: string;
   onRecordAnswer: (questionId: string, correct: boolean) => void;
 }
 
@@ -139,6 +142,7 @@ function QuestionCard({
   question,
   savedResult,
   dlpMode,
+  sessionSeed,
   onRecordAnswer,
 }: QuestionCardProps) {
   const { progress, consumeHintToken } = useApp();
@@ -158,9 +162,9 @@ function QuestionCard({
     if (!question.matchingPairs) return [];
     return deterministicShuffle(
       question.matchingPairs.map((p) => p.right),
-      question.id,
+      `${sessionSeed}:${question.id}:matching`,
     );
-  }, [question.matchingPairs, question.id]);
+  }, [question.matchingPairs, question.id, sessionSeed]);
 
   const structuredEval = useMemo(() => {
     if (!question.keywords || !submitted) return null;
@@ -185,10 +189,12 @@ function QuestionCard({
       setIsCorrect(true);
       setRevealed(true);
       setSubmitted(true);
+      playGameFeel('correct');
       onRecordAnswer(question.id, true);
       return;
     }
 
+    playGameFeel('retry');
     const nextWrong = [...mcqWrongPicks, optIdx];
     setMcqWrongPicks(nextWrong);
     setShowHint(true);
@@ -225,12 +231,14 @@ function QuestionCard({
       (pair) => pairMap[pair.left] === pair.right,
     );
     if (!allMatched && nonMcqAttempts === 0) {
+      playGameFeel('retry');
       setNonMcqAttempts(1);
       setShowHint(true);
       setRetryMessage('Padanan belum tepat. Baca petunjuk dan betulkan padanan untuk cubaan kedua.');
       return;
     }
     setRetryMessage('');
+    playGameFeel(allMatched ? 'correct' : 'retry');
     setIsCorrect(allMatched);
     setSubmitted(true);
     onRecordAnswer(question.id, allMatched);
@@ -241,6 +249,7 @@ function QuestionCard({
     const res = scoreStructuredAnswer(structuredText, question.keywords ?? []);
     const pass = res.scoreRatio >= 0.5;
     if (!pass && nonMcqAttempts === 0) {
+      playGameFeel('retry');
       setNonMcqAttempts(1);
       setShowHint(true);
       setRetryMessage(
@@ -249,6 +258,7 @@ function QuestionCard({
       return;
     }
     setRetryMessage('');
+    playGameFeel(pass ? 'correct' : 'retry');
     setIsCorrect(pass);
     setSubmitted(true);
     onRecordAnswer(question.id, pass);
@@ -319,7 +329,10 @@ function QuestionCard({
           )}
           <button
             type="button"
-            onClick={() => setShowHint((v) => !v)}
+            onClick={() => {
+                  if (!showHint) playGameFeel('hint');
+                  setShowHint((v) => !v);
+                }}
             className="flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: showHint ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
@@ -348,7 +361,7 @@ function QuestionCard({
       {showHint && (
         <div
           aria-live="polite"
-          className="mt-3 rounded-xl border p-3 text-sm"
+          className="sains-feedback-rise mt-3 rounded-xl border p-3 text-sm"
           style={{
             backgroundColor: 'var(--accent-gold-soft)',
             borderColor: 'var(--accent-gold)',
@@ -390,7 +403,7 @@ function QuestionCard({
                   type="button"
                   disabled={submitted || isWrongPicked}
                   onClick={() => handleMcqSubmit(optIdx)}
-                  className="flex min-h-[46px] items-start gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:cursor-default"
+                  className={`sains-touch-option flex items-start gap-2.5 rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:cursor-default ${(revealed || submitted) && isAnswer ? 'sains-option-pop' : ''}`}
                   style={{ backgroundColor: bg, borderColor: border, color: ink }}
                 >
                   <span

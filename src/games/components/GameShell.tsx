@@ -34,6 +34,7 @@ import {
   type ScienceGateQuestion,
 } from '../types';
 import { isSoundMuted, toggleSoundMuted, unlockAudio } from '../core/sound';
+import { playGameFeel } from '../../lib/gameFeel';
 import { ReadAloudButton } from '../../components/learning/ReadAloudButton';
 
 export interface GameShellProps {
@@ -183,6 +184,7 @@ export function GameShell({
         const num = Number(e.key);
         if (num >= 1 && num <= 4 && num - 1 < activeGate.options.length) {
           e.preventDefault();
+          playGameFeel(num - 1 === activeGate.correctIndex ? 'correct' : 'retry');
           setSelectedOption(num - 1);
         }
       } else if (e.code === 'Enter' || e.code === 'Space') {
@@ -286,6 +288,7 @@ export function GameShell({
 
   const handleSelectOption = (index: number) => {
     if (selectedOption !== null || !activeGate) return;
+    playGameFeel(index === activeGate.correctIndex ? 'correct' : 'retry');
     setSelectedOption(index);
   };
 
@@ -305,7 +308,7 @@ export function GameShell({
     <section
       ref={shellRef}
       aria-label={`${game.title} Tahap ${level.levelNumber}`}
-      className="w-full min-w-0 space-y-2.5"
+      className="sains-safe-bottom w-full min-w-0 space-y-2.5"
       style={{
         backgroundColor: isFullscreen ? 'var(--game-bezel-bg, var(--game-space))' : 'transparent',
         padding: isFullscreen ? '0.75rem' : undefined,
@@ -918,7 +921,7 @@ export function GameShell({
                         type="button"
                         disabled={selectedOption !== null}
                         onClick={() => handleSelectOption(idx)}
-                        className="flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left text-xs font-bold transition-transform transition-colors cursor-pointer disabled:cursor-default sm:text-sm"
+                        className={`sains-touch-option flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left text-xs font-bold transition-transform transition-colors cursor-pointer disabled:cursor-default sm:text-sm ${selectedOption !== null && isRight ? 'sains-option-pop' : ''}`}
                         style={{
                           backgroundColor: bg,
                           borderColor,
@@ -954,7 +957,8 @@ export function GameShell({
                   </p>
                 ) : (
                   <div
-                    className="mt-3.5 rounded-2xl p-3 text-xs leading-relaxed"
+                    aria-live="polite"
+                    className="sains-feedback-rise mt-3.5 rounded-2xl p-3 text-xs leading-relaxed"
                     style={{
                       backgroundColor: isAnswerCorrect
                         ? 'var(--success-soft)'

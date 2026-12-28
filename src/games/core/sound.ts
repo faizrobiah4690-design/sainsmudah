@@ -146,6 +146,16 @@ export function playCorrect(pan?: number): void {
   playTone(783.99, 783.99, 0.16, 'triangle', 0.1, 0.15, pan);
 }
 
+export function playHint(pan?: number): void {
+  playTone(660, 880, 0.1, 'sine', 0.055, 0, pan);
+  playTone(990, 990, 0.08, 'sine', 0.04, 0.07, pan);
+}
+
+export function playGentleRetry(pan?: number): void {
+  playTone(392, 349.23, 0.13, 'triangle', 0.055, 0, pan);
+  playTone(440, 523.25, 0.12, 'sine', 0.045, 0.1, pan);
+}
+
 export function playWrong(pan?: number): void {
   playTone(280, 220, 0.12, 'sawtooth', 0.07, 0, pan);
   playTone(210, 140, 0.18, 'sawtooth', 0.07, 0.1, pan);

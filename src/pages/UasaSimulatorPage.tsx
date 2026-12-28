@@ -13,6 +13,8 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
 import { concreteFormOrFallback } from '../lib/adaptiveLearning';
+import { balanceMcqQuestions, seededRandom } from '../lib/answerShuffle';
+import { playGameFeel } from '../lib/gameFeel';
 import { getUasaGrade, scoreStructuredAnswer } from '../lib/mastery';
 import type { FormLevel, QuizQuestion, UasaAttempt } from '../types/science';
 
@@ -109,8 +111,15 @@ export function UasaSimulatorPage() {
     );
 
     const combined = [...secA, ...secB, ...secC];
-    if (combined.length > 0) return combined;
-    return deterministicPick(allPool, mode === 'quick' ? 15 : 31, seed);
+    const picked =
+      combined.length > 0
+        ? combined
+        : deterministicPick(allPool, mode === 'quick' ? 15 : 31, seed);
+    const balanced = balanceMcqQuestions(
+      picked.map((item) => item.question),
+      `uasa:${seed}:${formFilter}:${mode}`,
+    );
+    return picked.map((item, index) => ({ ...item, question: balanced[index] }));
   }, [formFilter, mode, seed]);
 
   useEffect(() => {
@@ -122,7 +131,8 @@ export function UasaSimulatorPage() {
   }, [stage, paused]);
 
   const startExam = () => {
-    setSeed((s) => s + 1);
+    playGameFeel('hint');
+    setSeed(() => Math.floor(Math.random() * 1000000000) + 1);
     setCurrentIdx(0);
     setMcqAnswers({});
     setTextAnswers({});
@@ -193,6 +203,7 @@ export function UasaSimulatorPage() {
       weakChapterIds: Array.from(weakSet),
     };
 
+    playGameFeel('complete');
     saveUasaAttempt(attempt);
     setLastAttempt(attempt);
     setGradedItems(results);
@@ -527,6 +538,17 @@ export function UasaSimulatorPage() {
   const isMcq = Array.isArray(q.options) && typeof q.correctIndex === 'number';
   const isMatching = Array.isArray(q.matchingPairs) && q.matchingPairs.length > 0;
 
+  const shuffledMatchingRights = useMemo(() => {
+    if (!q.matchingPairs) return [];
+    const rights = q.matchingPairs.map((pair) => pair.right);
+    const random = seededRandom(`uasa:${seed}:${q.id}:matching`);
+    for (let i = rights.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [rights[i], rights[j]] = [rights[j], rights[i]];
+    }
+    return rights;
+  }, [q.id, q.matchingPairs, seed]);
+
   const isAnswered = (item: ExamItem) => {
     const qq = item.question;
     if (Array.isArray(qq.options) && typeof qq.correctIndex === 'number') {
@@ -674,7 +696,7 @@ export function UasaSimulatorPage() {
                     key={idx}
                     type="button"
                     onClick={() => setMcqAnswers((prev) => ({ ...prev, [q.id]: idx }))}
-                    className="flex w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm font-medium transition-colors"
+                    className={`sains-touch-option flex w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm font-medium transition-colors ${selected ? 'sains-option-pop' : ''}`}
                     style={{
                       backgroundColor: selected ? 'var(--accent-primary-soft)' : 'var(--bg-canvas)',
                       borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -725,9 +747,9 @@ export function UasaSimulatorPage() {
                 })}
               </div>
               <div className="space-y-2">
-                {q.matchingPairs.map((pair) => (
+                {shuffledMatchingRights.map((rightText) => (
                   <button
-                    key={pair.right}
+                    key={rightText}
                     type="button"
                     disabled={!activeLeft}
                     onClick={() => {
@@ -736,7 +758,7 @@ export function UasaSimulatorPage() {
                         ...prev,
                         [q.id]: {
                           ...(prev[q.id] ?? {}),
-                          [activeLeft]: pair.right,
+                          [activeLeft]: rightText,
                         },
                       }));
                       setActiveLeft(null);
@@ -748,7 +770,7 @@ export function UasaSimulatorPage() {
                       color: 'var(--ink-primary)',
                     }}
                   >
-                    {pair.right}
+                    {rightText}
                   </button>
                 ))}
               </div>

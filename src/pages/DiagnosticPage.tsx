@@ -15,6 +15,8 @@ import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
 import { DIAGNOSTIC_QUESTIONS } from '../data/formulas';
 import { concreteFormOrFallback } from '../lib/adaptiveLearning';
+import { balanceMcqQuestions, createSessionSeed } from '../lib/answerShuffle';
+import { playGameFeel } from '../lib/gameFeel';
 import { buildFormScopedRescuePlan, computeChapterMastery } from '../lib/mastery';
 import type { FormLevel } from '../types/science';
 
@@ -26,6 +28,7 @@ export function DiagnosticPage() {
   const [stage, setStage] = useState<'setup' | 'quiz' | 'result'>('setup');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [sessionSeed, setSessionSeed] = useState(() => createSessionSeed('diagnostic'));
 
   useEffect(() => {
     if (stage === 'setup') {
@@ -34,9 +37,12 @@ export function DiagnosticPage() {
   }, [prefs.selectedForm, stage]);
 
   const scopedQuestions = useMemo(() => {
-    if (selectedForm === 'all') return DIAGNOSTIC_QUESTIONS;
-    return DIAGNOSTIC_QUESTIONS.filter((q) => q.form === selectedForm);
-  }, [selectedForm]);
+    const scoped =
+      selectedForm === 'all'
+        ? DIAGNOSTIC_QUESTIONS
+        : DIAGNOSTIC_QUESTIONS.filter((q) => q.form === selectedForm);
+    return balanceMcqQuestions(scoped, `${sessionSeed}:${selectedForm}`);
+  }, [selectedForm, sessionSeed]);
 
   const total = scopedQuestions.length;
   const activeQuestion = scopedQuestions[currentIndex];
@@ -47,6 +53,7 @@ export function DiagnosticPage() {
   };
 
   const handleStart = () => {
+    setSessionSeed(createSessionSeed('diagnostic'));
     setCurrentIndex(0);
     setAnswers({});
     setStage('quiz');
@@ -55,6 +62,7 @@ export function DiagnosticPage() {
   const handleSelectOption = (optIdx: number) => {
     if (!activeQuestion) return;
     if (answers[activeQuestion.id] !== undefined) return;
+    playGameFeel(optIdx === activeQuestion.correctIndex ? 'correct' : 'retry');
     setAnswers((prev) => ({
       ...prev,
       [activeQuestion.id]: optIdx,
@@ -75,6 +83,7 @@ export function DiagnosticPage() {
       ),
     );
 
+    playGameFeel('complete');
     saveDiagnosticResult(missedIds);
     setStage('result');
   };
@@ -454,11 +463,16 @@ export function DiagnosticPage() {
         </div>
 
         <div
-          className="mt-2 h-2 w-full overflow-hidden rounded-full"
+          role="progressbar"
+          aria-label="Kemajuan diagnostik"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={currentIndex + 1}
+          className="sains-progress-track mt-2 h-2.5 w-full rounded-full"
           style={{ backgroundColor: 'var(--bg-muted)' }}
         >
           <div
-            className="h-full rounded-full"
+            className="sains-progress-fill h-full rounded-full"
             style={{
               width: `${progressPercent}%`,
               backgroundColor: 'var(--accent-primary)',
@@ -501,7 +515,7 @@ export function DiagnosticPage() {
                 type="button"
                 disabled={hasAnswered}
                 onClick={() => handleSelectOption(idx)}
-                className="flex min-h-[48px] w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm font-medium transition-colors"
+                className={`sains-touch-option flex w-full items-start gap-3 rounded-xl border p-3.5 text-left text-sm font-medium transition-colors ${hasAnswered && isRight ? 'sains-option-pop' : ''}`}
                 style={{
                   backgroundColor: bg,
                   borderColor: border,
@@ -541,7 +555,8 @@ export function DiagnosticPage() {
 
         {hasAnswered && (
           <div
-            className="mt-5 rounded-2xl border p-4 text-sm"
+            aria-live="polite"
+            className="sains-feedback-rise mt-5 rounded-2xl border p-4 text-sm"
             style={{
               backgroundColor: isCorrect
                 ? 'var(--success-soft)'

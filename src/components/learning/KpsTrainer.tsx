@@ -1,24 +1,10 @@
 import { CheckCircle2, FlaskConical, RotateCcw, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { balancedCorrectPositions, createSessionSeed, shuffleStringOptions } from '../../lib/answerShuffle';
+import { playGameFeel } from '../../lib/gameFeel';
 import { KPS_SCENARIOS } from '../../data/formulas';
 import type { FormLevel } from '../../types/science';
-
-function shuffleOptions(options: string[], seedStr: string): string[] {
-  const arr = [...options];
-  let seed = 0;
-  for (let i = 0; i < seedStr.length; i += 1) {
-    seed = (seed * 33 + seedStr.charCodeAt(i)) % 999983;
-  }
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1103515245 + 12345) % 2147483647;
-    const j = seed % (i + 1);
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  return arr;
-}
 
 export function KpsTrainer() {
   const { prefs, setSelectedForm } = useApp();
@@ -32,6 +18,7 @@ export function KpsTrainer() {
   const [pbPick, setPbPick] = useState<string>('');
   const [pdPick, setPdPick] = useState<string>('');
   const [checked, setChecked] = useState(false);
+  const [sessionSeed, setSessionSeed] = useState(() => createSessionSeed('kps'));
 
   const visibleScenarios = useMemo(() => {
     if (formFilter === 'all') return KPS_SCENARIOS;
@@ -46,22 +33,42 @@ export function KpsTrainer() {
     );
   }, [visibleScenarios, selectedId]);
 
+  const kpsPositions = useMemo(
+    () =>
+      activeScenario
+        ? balancedCorrectPositions(
+            [activeScenario.pmOptions.length, activeScenario.pbOptions.length, activeScenario.pdOptions.length],
+            `${sessionSeed}:${activeScenario.id}`,
+          )
+        : [],
+    [activeScenario, sessionSeed],
+  );
   const shuffledPm = useMemo(
-    () => (activeScenario ? shuffleOptions(activeScenario.pmOptions, `${activeScenario.id}-pm`) : []),
-    [activeScenario],
+    () =>
+      activeScenario
+        ? shuffleStringOptions(activeScenario.pmOptions, activeScenario.pm, `${sessionSeed}:${activeScenario.id}-pm`, kpsPositions[0])
+        : [],
+    [activeScenario, kpsPositions, sessionSeed],
   );
   const shuffledPb = useMemo(
-    () => (activeScenario ? shuffleOptions(activeScenario.pbOptions, `${activeScenario.id}-pb`) : []),
-    [activeScenario],
+    () =>
+      activeScenario
+        ? shuffleStringOptions(activeScenario.pbOptions, activeScenario.pb, `${sessionSeed}:${activeScenario.id}-pb`, kpsPositions[1])
+        : [],
+    [activeScenario, kpsPositions, sessionSeed],
   );
   const shuffledPd = useMemo(
-    () => (activeScenario ? shuffleOptions(activeScenario.pdOptions, `${activeScenario.id}-pd`) : []),
-    [activeScenario],
+    () =>
+      activeScenario
+        ? shuffleStringOptions(activeScenario.pdOptions, activeScenario.pd, `${sessionSeed}:${activeScenario.id}-pd`, kpsPositions[2])
+        : [],
+    [activeScenario, kpsPositions, sessionSeed],
   );
 
   if (!activeScenario) return null;
 
   const handleSelectScenario = (id: string) => {
+    setSessionSeed(createSessionSeed('kps'));
     setSelectedId(id);
     setPmPick('');
     setPbPick('');
@@ -70,6 +77,7 @@ export function KpsTrainer() {
   };
 
   const handleReset = () => {
+    setSessionSeed(createSessionSeed('kps'));
     setPmPick('');
     setPbPick('');
     setPdPick('');
@@ -127,7 +135,7 @@ export function KpsTrainer() {
                 type="button"
                 disabled={checked}
                 onClick={() => onSelect(opt)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors"
+                className={`sains-touch-option flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors ${checked && isCorrectOpt ? 'sains-option-pop' : ''}`}
                 style={{
                   backgroundColor: bg,
                   borderColor: border,
@@ -298,7 +306,7 @@ export function KpsTrainer() {
             <button
               type="button"
               disabled={!allReady}
-              onClick={() => setChecked(true)}
+              onClick={() => { playGameFeel(pmOk && pbOk && pdOk ? 'complete' : 'retry'); setChecked(true); }}
               className="rounded-xl px-5 py-2.5 text-sm font-bold transition-opacity disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--accent-primary)',
