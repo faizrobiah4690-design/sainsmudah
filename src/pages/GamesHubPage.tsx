@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { concreteFormOrFallback, recommendedGameDifficulty } from '../lib/adaptiveLearning';
 import { GAMES_CATALOG, getGameById } from '../games/data/gamesCatalog';
 import { GameRenderer, preloadGame } from '../games/GameRegistry';
 import {
@@ -91,9 +92,9 @@ const TRAIL_PHASES: PhaseSpec[] = [
   },
 ];
 
-function parseDifficulty(raw: string | null): GameDifficulty {
+function parseDifficulty(raw: string | null): GameDifficulty | null {
   if (raw === 'mudah' || raw === 'sederhana' || raw === 'sukar') return raw;
-  return 'sederhana';
+  return null;
 }
 
 function getFormColors(form: FormLevel): { color: string; soft: string } {
@@ -505,8 +506,8 @@ export function GamesHubPage() {
   const { prefs, progress, recordGameResult, setSelectedForm } = useApp();
 
   const formFilter = prefs.selectedForm;
-  const [selectedDifficulty, setSelectedDifficulty] = useState<GameDifficulty>(() =>
-    parseDifficulty(searchParams.get('mode')),
+  const [selectedDifficulty, setSelectedDifficulty] = useState<GameDifficulty>(
+    () => parseDifficulty(searchParams.get('mode')) ?? recommendedGameDifficulty(progress.gameProgress),
   );
 
   const selectedGame = gameId ? getGameById(gameId) : undefined;
@@ -517,7 +518,7 @@ export function GamesHubPage() {
       ? selectedGame.levels.find((lv) => lv.levelNumber === activeLevelNumber) ?? null
       : null;
 
-  const activeDifficulty = parseDifficulty(searchParams.get('mode') ?? selectedDifficulty);
+  const activeDifficulty = parseDifficulty(searchParams.get('mode')) ?? selectedDifficulty;
 
   const totalStats = useMemo(() => {
     let cleared = 0;
@@ -538,7 +539,8 @@ export function GamesHubPage() {
   const rankInfo = useMemo(() => getRankInfo(totalStats.stars), [totalStats.stars]);
 
   const recommendedMission = useMemo<{ game: GameMetadata; level: GameLevelSpec }>(() => {
-    const matchesFilter = (lv: GameLevelSpec) => formFilter === 'all' || lv.form === formFilter;
+    const recommendedForm = concreteFormOrFallback(formFilter);
+    const matchesFilter = (lv: GameLevelSpec) => lv.form === recommendedForm;
     // Prefer first un-starred level matching selected Form
     for (const game of GAMES_CATALOG) {
       for (const lv of game.levels) {

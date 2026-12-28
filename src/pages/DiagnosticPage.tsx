@@ -14,6 +14,7 @@ import { ReadAloudButton } from '../components/learning/ReadAloudButton';
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
 import { DIAGNOSTIC_QUESTIONS } from '../data/formulas';
+import { concreteFormOrFallback } from '../lib/adaptiveLearning';
 import { buildFormScopedRescuePlan, computeChapterMastery } from '../lib/mastery';
 import type { FormLevel } from '../types/science';
 
@@ -21,14 +22,14 @@ const UNKNOWN_SENTINEL = -1;
 
 export function DiagnosticPage() {
   const { prefs, progress, saveDiagnosticResult, setSelectedForm } = useApp();
-  const [selectedForm, setLocalForm] = useState<FormLevel | 'all'>(prefs.selectedForm);
+  const [selectedForm, setLocalForm] = useState<FormLevel | 'all'>(() => concreteFormOrFallback(prefs.selectedForm));
   const [stage, setStage] = useState<'setup' | 'quiz' | 'result'>('setup');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (stage === 'setup') {
-      setLocalForm(prefs.selectedForm);
+      setLocalForm(concreteFormOrFallback(prefs.selectedForm));
     }
   }, [prefs.selectedForm, stage]);
 

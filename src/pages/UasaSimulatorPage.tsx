@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { allChapters, getChapterById } from '../data';
+import { concreteFormOrFallback } from '../lib/adaptiveLearning';
 import { getUasaGrade, scoreStructuredAnswer } from '../lib/mastery';
 import type { FormLevel, QuizQuestion, UasaAttempt } from '../types/science';
 
@@ -52,11 +53,11 @@ function formatTimer(seconds: number): string {
 
 export function UasaSimulatorPage() {
   const { prefs, saveUasaAttempt, setSelectedForm } = useApp();
-  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(prefs.selectedForm);
+  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(() => concreteFormOrFallback(prefs.selectedForm));
   const [mode, setMode] = useState<ExamMode>('quick');
 
   useEffect(() => {
-    setFormFilter(prefs.selectedForm);
+    setFormFilter(concreteFormOrFallback(prefs.selectedForm));
   }, [prefs.selectedForm]);
   const [stage, setStage] = useState<'setup' | 'exam' | 'result'>('setup');
   const [seed, setSeed] = useState(1);

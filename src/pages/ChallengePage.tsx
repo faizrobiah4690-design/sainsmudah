@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 import { SainsBotAvatar } from '../components/learning/SainsBotAvatar';
 import { useApp } from '../context/AppContext';
 import { allChapters } from '../data';
+import { concreteFormOrFallback } from '../lib/adaptiveLearning';
 import type { FormLevel, QuizQuestion } from '../types/science';
 
 type ChallengeMode = 'speed' | 'battle';
@@ -53,13 +54,13 @@ function shufflePool(items: PoolQuestion[]): PoolQuestion[] {
 
 export function ChallengePage() {
   const { progress, prefs, recordChallengeResult, setSelectedForm } = useApp();
-  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(prefs.selectedForm);
+  const [formFilter, setFormFilter] = useState<FormLevel | 'all'>(() => concreteFormOrFallback(prefs.selectedForm));
   const [calmMode, setCalmMode] = useState(false);
   const [mode, setMode] = useState<ChallengeMode>('speed');
   const [botTier, setBotTier] = useState<BotDifficulty>(BOT_TIERS[0]);
 
   useEffect(() => {
-    setFormFilter(prefs.selectedForm);
+    setFormFilter(concreteFormOrFallback(prefs.selectedForm));
   }, [prefs.selectedForm]);
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'summary'>('setup');

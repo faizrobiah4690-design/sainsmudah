@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { LAB_METADATA, LabRenderer } from '../components/labs/LabRegistry';
 import { useApp } from '../context/AppContext';
 import { allChapters } from '../data';
+import { concreteFormOrFallback } from '../lib/adaptiveLearning';
 import type { FormLevel, LabId } from '../types/science';
 
 const LAB_LIST = Object.values(LAB_METADATA);
@@ -16,12 +17,12 @@ export function LabsHubPage() {
   const [formFilter, setFormFilter] = useState<'all' | FormLevel>(
     hasValidLabParam && initialLabParam
       ? LAB_METADATA[initialLabParam].form
-      : prefs.selectedForm,
+      : concreteFormOrFallback(prefs.selectedForm),
   );
   const [selectedLabId, setSelectedLabId] = useState<LabId>(
     hasValidLabParam && initialLabParam
       ? initialLabParam
-      : (LAB_LIST.find((l) => prefs.selectedForm === 'all' || l.form === prefs.selectedForm)?.id ??
+      : (LAB_LIST.find((l) => l.form === concreteFormOrFallback(prefs.selectedForm))?.id ??
         LAB_LIST[0]?.id ??
         'density-lab'),
   );
@@ -37,7 +38,7 @@ export function LabsHubPage() {
 
   useEffect(() => {
     if (!hasValidLabParam) {
-      setFormFilter(prefs.selectedForm);
+      setFormFilter(concreteFormOrFallback(prefs.selectedForm));
     }
   }, [hasValidLabParam, prefs.selectedForm]);
 

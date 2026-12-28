@@ -1,6 +1,7 @@
 import { CheckCircle2, Eye, HelpCircle, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { quizNextStep, recommendedQuizTier } from '../../lib/adaptiveLearning';
 import { scoreStructuredAnswer } from '../../lib/mastery';
 import type { QuizQuestion, QuizTier } from '../../types/science';
 import { ReadAloudButton } from './ReadAloudButton';
@@ -42,7 +43,10 @@ export function TieredQuiz({
   dlpMode,
   onRecordAnswer,
 }: TieredQuizProps) {
-  const [tierFilter, setTierFilter] = useState<'all' | QuizTier>('all');
+  const recommendedTier = recommendedQuizTier(questions, quizAnswers);
+  const [tierFilter, setTierFilter] = useState<'all' | QuizTier>(() =>
+    questions.some((question) => question.tier === recommendedTier) ? recommendedTier : 'all',
+  );
 
   const filteredQuestions = useMemo(() => {
     if (tierFilter === 'all') return questions;
@@ -71,7 +75,7 @@ export function TieredQuiz({
                 key={String(f.value)}
                 type="button"
                 onClick={() => setTierFilter(f.value)}
-                className="rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors"
+                className="min-h-[44px] rounded-lg border px-3 py-2 text-xs font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-muted)',
                   borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -84,6 +88,10 @@ export function TieredQuiz({
           })}
         </div>
 
+        <p className="max-w-md text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          Mula pada Tahap {recommendedTier} berdasarkan bukti jawapan semasa. Kuasai asas dahulu,
+          kemudian naik tahap apabila anda yakin.
+        </p>
         <div className="tabular-nums text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           Skor Bab: <span style={{ color: 'var(--success)' }}>{correctCount}</span> / {questions.length} betul
         </div>
@@ -142,6 +150,8 @@ function QuestionCard({
   const [activeLeft, setActiveLeft] = useState<string | null>(null);
   const [pairMap, setPairMap] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [nonMcqAttempts, setNonMcqAttempts] = useState(0);
+  const [retryMessage, setRetryMessage] = useState('');
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
 
   const shuffledRights = useMemo(() => {
@@ -210,18 +220,35 @@ function QuestionCard({
   };
 
   const handleMatchSubmit = () => {
-    if (!question.matchingPairs) return;
+    if (!question.matchingPairs || submitted) return;
     const allMatched = question.matchingPairs.every(
       (pair) => pairMap[pair.left] === pair.right,
     );
+    if (!allMatched && nonMcqAttempts === 0) {
+      setNonMcqAttempts(1);
+      setShowHint(true);
+      setRetryMessage('Padanan belum tepat. Baca petunjuk dan betulkan padanan untuk cubaan kedua.');
+      return;
+    }
+    setRetryMessage('');
     setIsCorrect(allMatched);
     setSubmitted(true);
     onRecordAnswer(question.id, allMatched);
   };
 
   const handleStructuredSubmit = () => {
+    if (submitted) return;
     const res = scoreStructuredAnswer(structuredText, question.keywords ?? []);
     const pass = res.scoreRatio >= 0.5;
+    if (!pass && nonMcqAttempts === 0) {
+      setNonMcqAttempts(1);
+      setShowHint(true);
+      setRetryMessage(
+        'Jawapan belum cukup lengkap. Baca petunjuk, tambah kata kunci sains yang penting, dan cuba sekali lagi.',
+      );
+      return;
+    }
+    setRetryMessage('');
     setIsCorrect(pass);
     setSubmitted(true);
     onRecordAnswer(question.id, pass);
@@ -236,6 +263,9 @@ function QuestionCard({
     setPairMap({});
     setSubmitted(false);
     setIsCorrect(null);
+    setNonMcqAttempts(0);
+    setRetryMessage('');
+    setShowHint(false);
   };
 
   const isMcq = Array.isArray(question.options) && typeof question.correctIndex === 'number';
@@ -290,7 +320,7 @@ function QuestionCard({
           <button
             type="button"
             onClick={() => setShowHint((v) => !v)}
-            className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
+            className="flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: showHint ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
               borderColor: showHint ? 'var(--accent-gold)' : 'var(--border-subtle)',
@@ -317,6 +347,7 @@ function QuestionCard({
 
       {showHint && (
         <div
+          aria-live="polite"
           className="mt-3 rounded-xl border p-3 text-sm"
           style={{
             backgroundColor: 'var(--accent-gold-soft)',
@@ -380,6 +411,7 @@ function QuestionCard({
 
           {!submitted && mcqWrongPicks.length === 1 && (
             <div
+              aria-live="polite"
               className="rounded-xl border p-3 text-xs font-semibold"
               style={{
                 backgroundColor: 'var(--accent-gold-soft)',
@@ -393,6 +425,7 @@ function QuestionCard({
 
           {!submitted && mcqWrongPicks.length >= 2 && (
             <div
+              aria-live="polite"
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs font-semibold"
               style={{
                 backgroundColor: 'var(--accent-gold-soft)',
@@ -448,7 +481,7 @@ function QuestionCard({
                     type="button"
                     disabled={submitted}
                     onClick={() => setActiveLeft(pair.left)}
-                    className="w-full rounded-xl border p-3 text-left text-sm transition-colors"
+                    className="min-h-[52px] w-full rounded-xl border p-3 text-left text-sm transition-colors"
                     style={{ backgroundColor: bg, borderColor: border, color: 'var(--ink-primary)' }}
                   >
                     <div className="font-bold">{pair.left}</div>
@@ -467,7 +500,7 @@ function QuestionCard({
                   type="button"
                   disabled={submitted || !activeLeft}
                   onClick={() => handleMatchRightClick(rightText)}
-                  className="w-full rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:opacity-70"
+                  className="min-h-[52px] w-full rounded-xl border p-3 text-left text-sm font-medium transition-colors disabled:opacity-70"
                   style={{
                     backgroundColor: activeLeft ? 'var(--bg-surface)' : 'var(--bg-muted)',
                     borderColor: activeLeft ? 'var(--accent-primary)' : 'var(--border-subtle)',
@@ -485,7 +518,7 @@ function QuestionCard({
               type="button"
               disabled={Object.keys(pairMap).length < question.matchingPairs.length}
               onClick={handleMatchSubmit}
-              className="rounded-xl px-4 py-2 text-sm font-bold transition-opacity disabled:opacity-50"
+              className="min-h-[48px] rounded-xl px-4 py-2 text-sm font-bold transition-opacity disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--accent-primary)',
                 color: 'var(--ink-on-accent)',
@@ -511,8 +544,24 @@ function QuestionCard({
         />
       )}
 
+      {retryMessage && !submitted && (
+        <div
+          aria-live="polite"
+          className="mt-4 rounded-xl border p-4 text-sm font-semibold"
+          style={{
+            backgroundColor: 'var(--accent-gold-soft)',
+            borderColor: 'var(--accent-gold)',
+            color: 'var(--ink-primary)',
+          }}
+        >
+          <p>{retryMessage}</p>
+          <p className="mt-1">{quizNextStep(false, 1)}</p>
+        </div>
+      )}
+
       {submitted && (
         <div
+          aria-live="polite"
           className="mt-4 rounded-xl border p-4 text-sm"
           style={{
             backgroundColor: isCorrect ? 'var(--success-soft)' : 'var(--danger-soft)',
@@ -537,7 +586,7 @@ function QuestionCard({
             <button
               type="button"
               onClick={handleReset}
-              className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors"
+              className="flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-2 text-xs font-bold transition-colors"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
@@ -627,6 +676,9 @@ function QuestionCard({
               aria-hidden="true"
             />
             <span>{question.explanation}</span>
+          </p>
+          <p className="mt-3 font-semibold">
+            {quizNextStep(Boolean(isCorrect), isCorrect ? 1 : 2)}
           </p>
         </div>
       )}
