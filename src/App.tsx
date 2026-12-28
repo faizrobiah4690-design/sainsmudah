@@ -1,6 +1,8 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { applySeo } from './lib/seo';
 import { Footer } from './components/layout/Footer';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Navbar } from './components/layout/Navbar';
@@ -143,6 +145,12 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, RouteErrorBo
   }
 }
 
+function SeoManager() {
+  const { pathname } = useLocation();
+  useEffect(() => { applySeo(pathname); }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <AppProvider>
@@ -164,6 +172,7 @@ export default function App() {
         >
           Langkau ke kandungan utama
         </a>
+        <SeoManager />
         <ScrollToTop />
         <Navbar />
         <main id="kandungan-utama" className="flex-1">

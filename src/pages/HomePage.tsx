@@ -32,6 +32,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../data';
 import { FEATURED_HOME_BROLL } from '../data/featuredHomeBroll';
+import { FAQ_ITEMS } from '../lib/seo';
 import {
   computeRoadToAProgress,
   getRankProgressPercent,
@@ -523,6 +524,19 @@ export function HomePage() {
               </article>
             );
           })}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-4xl px-4 sm:px-6" aria-labelledby="faq-sainsmudah">
+        <h2 id="faq-sainsmudah" className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>Soalan Lazim SainsMudah</h2>
+        <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>SainsMudah ialah aplikasi Sains KSSM percuma untuk Tingkatan 1, 2 dan 3. Antara muka Bahasa Melayu dengan istilah dan video rujukan Bahasa Inggeris untuk DLP.</p>
+        <div className="mt-4 space-y-2">
+          {FAQ_ITEMS.map((item) => (
+            <details key={item.q} className="rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}>
+              <summary className="cursor-pointer text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>{item.q}</summary>
+              <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>{item.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 

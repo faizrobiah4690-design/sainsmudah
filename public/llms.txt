@@ -1,0 +1,43 @@
+# SainsMudah
+
+> SainsMudah ialah aplikasi web percuma Sains KSSM untuk pelajar Tingkatan 1, 2 dan 3 di Malaysia. Antara muka Bahasa Melayu, dengan istilah dan video rujukan Bahasa Inggeris (DLP BM+EN). Tiada akaun diperlukan dan data kemajuan disimpan dalam pelayar peranti pengguna.
+
+> SainsMudah is a free KSSM Science web app for Malaysian Form 1, 2 and 3 students. The interface is in Bahasa Melayu, with English DLP terms and reference videos. No account is required; progress data stays in the user's browser.
+
+## Fakta / Facts
+- 32 bab Sains KSSM: Tingkatan 1 (9 bab), Tingkatan 2 (13 bab), Tingkatan 3 (10 bab).
+- 128 video Bahasa Melayu dan 128 video Bahasa Inggeris.
+- 16 makmal maya, 7 permainan sains (77 tahap), diagnostik, cabaran, alatan formula/KPS/kad imbas dan latihan format UASA.
+- Percuma, tanpa akaun. Anggaran PBD dan markah Bahagian B/C ialah anggaran latihan sahaja, bukan markah rasmi KPM atau guru sekolah.
+- Pelajar lemah: pilih tingkatan, buat diagnostik, kuasai bab lemah pada tahap asas dahulu, kemudian naik ke KBAT dan simulasi UASA.
+
+## Pautan utama / Main links
+- [SainsMudah: Sains KSSM Tingkatan 1, 2 & 3 Percuma](https://sainsmudah.pages.dev/)
+- [Kurikulum Sains KSSM Tingkatan 1–3 | SainsMudah](https://sainsmudah.pages.dev/kurikulum)
+- [Diagnostik Sains KSSM | SainsMudah](https://sainsmudah.pages.dev/diagnostik)
+- [16 Makmal Maya Sains KSSM | SainsMudah](https://sainsmudah.pages.dev/makmal)
+- [Permainan Sains KSSM | SainsMudah](https://sainsmudah.pages.dev/permainan)
+- [Video Sains KSSM BM & EN | SainsMudah](https://sainsmudah.pages.dev/video)
+- [Latihan & Simulator UASA Sains | SainsMudah](https://sainsmudah.pages.dev/uasa)
+- [Cabaran Sains KSSM | SainsMudah](https://sainsmudah.pages.dev/cabaran)
+- [Alatan Sains KSSM: Formula, KPS & Kad Imbas | SainsMudah](https://sainsmudah.pages.dev/alatan)
+- [Panduan Ibu Bapa & Soalan Lazim | SainsMudah](https://sainsmudah.pages.dev/info)
+
+## Soalan lazim / FAQ
+### Adakah SainsMudah benar-benar 100% percuma?
+Ya. Tiada yuran langganan, tiada iklan mengganggu, dan tiada akaun diperlukan. Semua nota, makmal maya, permainan dan simulator UASA boleh digunakan terus.
+
+### SainsMudah untuk tingkatan berapa?
+SainsMudah ialah aplikasi Sains KSSM untuk Tingkatan 1, 2 dan 3, dengan 32 bab, makmal maya, permainan, diagnostik dan latihan format UASA.
+
+### Pelajar lemah patut mula di mana?
+Pilih tingkatan sendiri dahulu, buat diagnostik, kemudian belajar bab yang lemah pada tahap asas dengan nota, visual, makmal dan kuiz berperingkat sebelum cuba simulasi UASA penuh.
+
+### Di manakah data kemajuan anak saya disimpan?
+Semua data disimpan secara tempatan dalam storan pelayar (localStorage) pada peranti ini sahaja. Tiada pelayan pusat yang mengumpul nama atau rekod anak anda.
+
+### Adakah markah Bahagian B/C dan anggaran PBD ini rasmi?
+Tidak. Semakan jawapan berstruktur menggunakan padanan kata kunci automatik sebagai anggaran latihan sahaja. Tahap Penguasaan PBD (TP1 hingga TP6) rasmi tetap ditentukan oleh guru sekolah.
+
+### Adakah mod dwibahasa DLP menukar keseluruhan aplikasi ke Bahasa Inggeris?
+Tidak. Antara muka kekal dalam Bahasa Melayu supaya mudah difahami pelajar. Toggle DLP: BM+EN hanya memaparkan istilah dan soalan rujukan Bahasa Inggeris secara berdampingan.
