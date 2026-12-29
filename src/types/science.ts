@@ -235,6 +235,16 @@ export interface UserProgress {
   hintTokens: number;
   ownedAvatars: ScientistAvatarId[];
   equippedAvatar: ScientistAvatarId;
+  /** Bintang penguasaan: diberi bila kemahiran/bab dikuasai, bukan kehadiran. */
+  masteryStars?: number;
+  /** Bintang usaha: diberi bila pelajar membetulkan kesilapan sendiri. */
+  effortStars?: number;
+  /** Hari Kamu Hadir Belajar: kumulatif, tidak pernah reset (tiada tekanan streak). */
+  daysPresent?: number;
+  lastPresentDate?: string;
+  foundationSkills?: Partial<Record<'istilah' | 'kps' | 'graf' | 'unit' | 'ayat', { attempts: number; correct: number; corrections: number }>>;
+  videoQuickChecks?: Record<string, boolean>;
+  rescueMissionsCompleted?: number;
 }
 
 export type BadgeCategory = 'asas' | 'makmal' | 'cabaran' | 'uasa';

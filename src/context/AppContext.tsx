@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { getChapterById } from '../data';
 import { computeChapterMastery } from '../lib/mastery';
+import type { FoundationSkillId } from '../lib/rescueMission';
 import {
   applyFontScaleToDocument,
   applyThemeToDocument,
@@ -96,6 +97,9 @@ interface AppContextValue {
   buyShopItem: (itemId: ShopItemId) => { ok: boolean; message: string };
   equipAvatar: (avatarId: ScientistAvatarId) => void;
   consumeHintToken: () => boolean;
+  recordFoundationResult: (skill: FoundationSkillId, correctFirstTry: boolean, corrected: boolean) => void;
+  recordRescueMissionComplete: () => void;
+  recordVideoQuickCheck: (videoId: string, correct: boolean) => void;
   exportBackup: () => string;
   importBackup: (json: string) => ImportProgressResult;
   resetProgress: () => void;
@@ -584,6 +588,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   }, [progress.hintTokens]);
 
+  const recordFoundationResult = useCallback(
+    (skill: FoundationSkillId, correctFirstTry: boolean, corrected: boolean) => {
+      setProgress((prev) => {
+        const current = prev.foundationSkills?.[skill] ?? { attempts: 0, correct: 0, corrections: 0 };
+        const nextBase: UserProgress = {
+          ...prev,
+          foundationSkills: {
+            ...prev.foundationSkills,
+            [skill]: {
+              attempts: current.attempts + 1,
+              correct: current.correct + (correctFirstTry || corrected ? 1 : 0),
+              corrections: current.corrections + (corrected ? 1 : 0),
+            },
+          },
+          masteryStars: (prev.masteryStars ?? 0) + (correctFirstTry ? 1 : 0),
+          effortStars: (prev.effortStars ?? 0) + (corrected ? 1 : 0),
+        };
+        return awardXpAndStreak(nextBase, correctFirstTry ? 15 : 10, new Date(), 5, true);
+      });
+    },
+    [],
+  );
+
+  const recordRescueMissionComplete = useCallback(() => {
+    setProgress((prev) => ({
+      ...prev,
+      rescueMissionsCompleted: (prev.rescueMissionsCompleted ?? 0) + 1,
+    }));
+  }, []);
+
+  const recordVideoQuickCheck = useCallback((videoId: string, correct: boolean) => {
+    if (!correct) return;
+    setProgress((prev) => {
+      if (prev.videoQuickChecks?.[videoId]) return prev;
+      const nextBase: UserProgress = {
+        ...prev,
+        videoQuickChecks: { ...prev.videoQuickChecks, [videoId]: true },
+        masteryStars: (prev.masteryStars ?? 0) + 1,
+      };
+      return awardXpAndStreak(nextBase, 10, new Date(), 5, true);
+    });
+  }, []);
+
   const exportBackup = useCallback(() => {
     return exportProgressJson(progress, prefs);
   }, [progress, prefs]);
@@ -680,6 +727,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       buyShopItem,
       equipAvatar,
       consumeHintToken,
+      recordFoundationResult,
+      recordRescueMissionComplete,
+      recordVideoQuickCheck,
       exportBackup,
       importBackup,
       resetProgress,
@@ -719,6 +769,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       buyShopItem,
       equipAvatar,
       consumeHintToken,
+      recordFoundationResult,
+      recordRescueMissionComplete,
+      recordVideoQuickCheck,
       exportBackup,
       importBackup,
       resetProgress,

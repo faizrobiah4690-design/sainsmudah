@@ -39,6 +39,11 @@ export const ROUTE_SEO: RouteSeo[] = [
     "description": "32 bab Sains KSSM Tingkatan 1, 2 dan 3 dengan nota bergambar, video BM dan EN, kuiz berperingkat dan laluan belajar untuk pelajar lemah."
   },
   {
+    "path": "/misi-penyelamat",
+    "title": "Misi Penyelamat 3 Minit & Foundation Lab Sains | SainsMudah",
+    "description": "Misi game 3 minit untuk pelajar lemah Sains KSSM: istilah bergambar, pemboleh ubah KPS, baca graf, unit dan bina ayat jawapan. Tiada pemasa, petunjuk dan cubaan kedua."
+  },
+  {
     "path": "/diagnostik",
     "title": "Diagnostik Sains KSSM | SainsMudah",
     "description": "Kesan bab Sains KSSM yang lemah mengikut tingkatan, kemudian mula pada tahap asas sebelum naik ke soalan KBAT dan UASA."

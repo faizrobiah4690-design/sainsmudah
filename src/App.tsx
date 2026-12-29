@@ -48,6 +48,9 @@ const ToolsHubPage = lazyWithRetry(() =>
 const ProgressPage = lazyWithRetry(() =>
   import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })),
 );
+const RescueMissionPage = lazyWithRetry(() =>
+  import('./pages/RescueMissionPage').then((m) => ({ default: m.RescueMissionPage })),
+);
 const InfoParentsPage = lazyWithRetry(() =>
   import('./pages/InfoParentsPage').then((m) => ({ default: m.InfoParentsPage })),
 );
@@ -190,6 +193,9 @@ export default function App() {
                 <Route path="/video" element={<VideosHubPage />} />
                 <Route path="/makmal" element={<LabsHubPage />} />
                 <Route path="/diagnostik" element={<DiagnosticPage />} />
+                <Route path="/misi-penyelamat" element={<RescueMissionPage />} />
+                <Route path="/misi-harian" element={<RescueMissionPage />} />
+                <Route path="/foundation-lab" element={<RescueMissionPage />} />
                 <Route path="/uasa" element={<UasaSimulatorPage />} />
                 <Route path="/alatan" element={<ToolsHubPage />} />
                 <Route path="/kemajuan" element={<ProgressPage />} />

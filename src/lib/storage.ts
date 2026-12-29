@@ -153,6 +153,13 @@ export function createDefaultProgress(): UserProgress {
     hintTokens: 2,
     ownedAvatars: ['atom'],
     equippedAvatar: 'atom',
+    masteryStars: 0,
+    effortStars: 0,
+    daysPresent: 0,
+    lastPresentDate: '',
+    foundationSkills: {},
+    videoQuickChecks: {},
+    rescueMissionsCompleted: 0,
   };
 }
 
@@ -406,7 +413,47 @@ function sanitizeProgress(raw: unknown): UserProgress | null {
       }
       return 'atom';
     })(),
+    masteryStars: sanitizeCount(raw.masteryStars),
+    effortStars: sanitizeCount(raw.effortStars),
+    daysPresent: sanitizeCount(raw.daysPresent),
+    lastPresentDate: typeof raw.lastPresentDate === 'string' ? raw.lastPresentDate : '',
+    foundationSkills: sanitizeFoundationSkills(raw.foundationSkills),
+    videoQuickChecks: sanitizeBooleanRecord(raw.videoQuickChecks),
+    rescueMissionsCompleted: sanitizeCount(raw.rescueMissionsCompleted),
   };
+}
+
+function sanitizeCount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.floor(value))
+    : 0;
+}
+
+function sanitizeBooleanRecord(raw: unknown): Record<string, boolean> {
+  if (!isPlainObject(raw)) return {};
+  const result: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (isSafeKey(key) && value === true) result[key] = true;
+  }
+  return result;
+}
+
+const FOUNDATION_SKILL_IDS = ['istilah', 'kps', 'graf', 'unit', 'ayat'] as const;
+
+function sanitizeFoundationSkills(raw: unknown): UserProgress['foundationSkills'] {
+  if (!isPlainObject(raw)) return {};
+  const result: NonNullable<UserProgress['foundationSkills']> = {};
+  for (const id of FOUNDATION_SKILL_IDS) {
+    const entry = raw[id];
+    if (isPlainObject(entry)) {
+      result[id] = {
+        attempts: sanitizeCount(entry.attempts),
+        correct: sanitizeCount(entry.correct),
+        corrections: sanitizeCount(entry.corrections),
+      };
+    }
+  }
+  return result;
 }
 
 export function loadProgress(): UserProgress {
@@ -721,6 +768,7 @@ export function awardXpAndStreak(
   const baseDailyCount = sameDailyDate ? progress.dailyCompletedToday : 0;
   const nextDailyCount = incrementDaily ? baseDailyCount + 1 : baseDailyCount;
 
+  const isNewPresentDay = progress.lastPresentDate !== today;
   return {
     ...progress,
     xp: Math.max(0, progress.xp + Math.round(xpDelta)),
@@ -730,6 +778,8 @@ export function awardXpAndStreak(
     lastActiveDate: today,
     dailyDate: today,
     dailyCompletedToday: nextDailyCount,
+    daysPresent: (progress.daysPresent ?? 0) + (isNewPresentDay ? 1 : 0),
+    lastPresentDate: today,
   };
 }
 

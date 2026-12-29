@@ -6,12 +6,11 @@ import {
   Coins,
   Compass,
   Film,
-  Flame,
+  CalendarHeart,
   FlaskConical,
   Gamepad2,
   Lightbulb,
   Share2,
-  Shield,
   SlidersHorizontal,
   Sparkles,
   Store,
@@ -33,6 +32,7 @@ import { useApp } from '../context/AppContext';
 import { allChapters, form1Chapters, form2Chapters, form3Chapters } from '../data';
 import { FEATURED_HOME_BROLL } from '../data/featuredHomeBroll';
 import { FAQ_ITEMS } from '../lib/seo';
+import { FOUNDATION_SKILLS, weakestFoundationSkill } from '../lib/rescueMission';
 import {
   computeRoadToAProgress,
   getRankProgressPercent,
@@ -49,7 +49,7 @@ const FORM_CHOICES: Array<{ value: FormLevel | 'all'; label: string; ariaLabel: 
 
 export function HomePage() {
   const { prefs, progress, openBot, setSelectedForm, completeOnboarding } = useApp();
-  const [showWelcome, setShowWelcome] = useState(!progress.onboardingCompleted);
+  const [showWelcome, setShowWelcome] = useState(false);
   const [showParentReport, setShowParentReport] = useState(false);
   const [activeBrollId, setActiveBrollId] = useState<string | null>(null);
 
@@ -75,7 +75,6 @@ export function HomePage() {
   const rankTone = getToneColors(rank.badgeTone);
 
   const labCount = Object.keys(LAB_METADATA).length;
-  const totalQuestions = allChapters.reduce((sum, ch) => sum + ch.questions.length, 0);
 
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -170,7 +169,7 @@ export function HomePage() {
                   <span style={{ color: rankTone.fg }}>{rank.title}</span>
                   <span style={{ color: 'var(--ink-muted)' }}>·</span>
                   <span style={{ color: 'var(--accent-primary)' }}>
-                    Gred {roadSummary.projectedGrade.grade} ({roadSummary.readinessPercent}%) -&gt; A
+                    Langkah kecil seterusnya: Misi 3 Minit
                   </span>
                 </div>
               </div>
@@ -180,13 +179,13 @@ export function HomePage() {
               className="text-2xl leading-tight font-extrabold tracking-tight sm:text-4xl"
               style={{ color: 'var(--ink-primary)' }}
             >
-              Kelas Tuisyen Sains{' '}
-              <span style={{ color: 'var(--accent-primary)' }}>Percuma</span> Hingga Skor A.
+              Sains Jadi Game.{' '}
+              <span style={{ color: 'var(--accent-primary)' }}>Asas Dulu</span>, Baru Skor A.
             </h1>
 
             <p className="tabular-nums max-w-xl text-sm leading-relaxed sm:text-base" style={{ color: 'var(--ink-secondary)' }}>
-              {allChapters.length} bab KSSM, {labCount} makmal maya, dan {totalQuestions} soalan latihan
-              dalam laluan 4-langkah (Faham -&gt; Cuba -&gt; Latih -&gt; Boss). Tanpa daftar akaun.
+              Main misi pendek 3 minit, kuasai istilah, KPS, graf, unit dan ayat jawapan.
+              Salah tiada masalah: dapat petunjuk dan cuba lagi. Percuma, tanpa daftar akaun.
             </p>
 
             <div
@@ -236,20 +235,15 @@ export function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Link to={recommendedPath} className="pill-cta min-h-[46px] px-6 py-3 text-sm">
-                <span>
-                  {recommended
-                    ? `Mula Kelas Hari Ini (Bab ${recommended.number})`
-                    : 'Mula Kelas Tuisyen'}
-                </span>
+              <Link to="/misi-penyelamat" className="pill-cta min-h-[56px] px-7 py-3.5 text-base">
+                <span>Main Misi 3 Minit</span>
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setShowParentReport(true)}
+              <Link
+                to="/diagnostik"
                 className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-extrabold transition-colors"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
@@ -258,8 +252,8 @@ export function HomePage() {
                 }}
               >
                 <Share2 className="h-4 w-4" aria-hidden="true" />
-                <span>Laporan Ibu Bapa</span>
-              </button>
+                <span>Untuk Ibu Bapa: Diagnostik</span>
+              </Link>
             </div>
           </div>
 
@@ -305,18 +299,13 @@ export function HomePage() {
                   style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
                 >
                   <div className="flex items-center gap-1 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
-                    <Flame className="h-3.5 w-3.5" style={{ color: 'var(--theme-f3)' }} aria-hidden="true" />
-                    <span>Streak</span>
+                    <CalendarHeart className="h-3.5 w-3.5" style={{ color: 'var(--theme-f3)' }} aria-hidden="true" />
+                    <span>Hari Kamu Hadir Belajar</span>
                   </div>
                   <div className="tabular-nums mt-0.5 text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                    {progress.streakDays}h
-                    {(progress.streakFreezes ?? 0) > 0 && (
-                      <span className="ml-1 inline-flex items-center gap-0.5 text-[11px]" style={{ color: 'var(--theme-f2)' }}>
-                        <Shield className="h-3 w-3" aria-hidden="true" />
-                        {progress.streakFreezes}
-                      </span>
-                    )}
+                    {progress.daysPresent ?? 0} hari
                   </div>
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>Tidak pernah reset. Tiada tekanan streak.</div>
                 </div>
 
                 <div
@@ -325,11 +314,12 @@ export function HomePage() {
                 >
                   <div className="flex items-center gap-1 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>
                     <Trophy className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
-                    <span>XP Pangkat</span>
+                    <span>Bintang Penguasaan</span>
                   </div>
                   <div className="tabular-nums mt-0.5 text-lg font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                    {progress.xp}
+                    {progress.masteryStars ?? 0}
                   </div>
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>+ {progress.effortStars ?? 0} bintang usaha membetulkan</div>
                 </div>
 
                 <div
@@ -388,6 +378,30 @@ export function HomePage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 sm:px-6" aria-labelledby="misi-hari-ini">
+        <div className="rounded-3xl border p-5 sm:p-6" style={{ backgroundColor: 'var(--bg-mint)', borderColor: 'var(--accent-primary)' }}>
+          <h2 id="misi-hari-ini" className="text-xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>Misi Hari Ini</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            Satu laluan sahaja, app pilih untuk kamu: mula dengan Misi Penyelamat 3 Minit
+            (fokus {FOUNDATION_SKILLS.find((sk) => sk.id === weakestFoundationSkill(progress.foundationSkills))?.label}),
+            kemudian sambung {recommended ? `Bab ${recommended.number}: ${recommended.title}` : 'bab yang disyorkan'}.
+            Pilihan bebas lain ada di bawah, tidak perlu pilih semua hari ini.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to="/misi-harian" className="pill-cta min-h-[52px] px-6 py-3 text-sm">
+              <span>1. Main Misi 3 Minit</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link to={recommendedPath} className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border px-6 py-3 text-sm font-extrabold" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)', color: 'var(--accent-primary)' }}>
+              2. Sambung Bab Disyorkan
+            </Link>
+            <button type="button" onClick={() => setShowParentReport(true)} className="inline-flex min-h-[52px] items-center gap-1.5 rounded-full border px-5 py-3 text-sm font-bold" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}>
+              <Share2 className="h-4 w-4" aria-hidden="true" /> Laporan Ibu Bapa
+            </button>
           </div>
         </div>
       </section>

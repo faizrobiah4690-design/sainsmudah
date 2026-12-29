@@ -7,9 +7,90 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { getChapterById } from '../../data';
+import { balanceMcqQuestions } from '../../lib/answerShuffle';
 import type { CuratedYouTubeVideo } from '../../data/youtubeVideos';
+
+function VideoQuickCheck({ video }: { video: CuratedYouTubeVideo }) {
+  const { progress, recordVideoQuickCheck } = useApp();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [retry, setRetry] = useState(false);
+  const question = useMemo(() => {
+    const chapter = getChapterById(video.chapterId);
+    const tier1 = chapter?.questions.find((q) => q.tier === 1 && q.options && q.correctIndex !== undefined);
+    if (!tier1?.options || tier1.correctIndex === undefined) return null;
+    const balanced = balanceMcqQuestions(
+      [{ id: tier1.id, options: tier1.options, correctIndex: tier1.correctIndex }],
+      `video-${video.id}`,
+    )[0];
+    return { ...tier1, options: balanced.options, correctIndex: balanced.correctIndex };
+  }, [video.chapterId, video.id]);
+
+  if (!question?.options) return null;
+  const alreadyDone = Boolean(progress.videoQuickChecks?.[video.id]);
+  const done = alreadyDone || picked === question.correctIndex;
+
+  const choose = (idx: number) => {
+    if (done) return;
+    if (idx === question.correctIndex) {
+      setPicked(idx);
+      recordVideoQuickCheck(video.id, true);
+    } else if (!retry) {
+      setRetry(true);
+      setPicked(null);
+    } else {
+      setPicked(idx);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border p-3" style={{ backgroundColor: 'var(--bg-mint)', borderColor: 'var(--border-subtle)' }}>
+      <p className="text-xs font-extrabold uppercase" style={{ color: 'var(--accent-primary)' }}>
+        Semakan Pantas Video {done ? ': Siap, bintang penguasaan diberi' : ': jawab untuk kira kemajuan'}
+      </p>
+      <p className="mt-1 text-sm font-bold leading-relaxed" style={{ color: 'var(--ink-primary)' }}>{question.prompt}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {question.options.map((opt, idx) => {
+          const isRight = done && idx === question.correctIndex;
+          return (
+            <button
+              key={opt}
+              type="button"
+              disabled={done}
+              onClick={() => choose(idx)}
+              className="min-h-[48px] rounded-xl border p-3 text-left text-sm font-bold transition-colors"
+              style={{
+                backgroundColor: isRight ? 'var(--success-soft)' : 'var(--bg-surface)',
+                borderColor: isRight ? 'var(--success)' : 'var(--border-subtle)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+      {retry && !done && picked === null && (
+        <p aria-live="polite" className="mt-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+          Belum tepat. Petunjuk: {question.hint} Cuba sekali lagi, jawapan belum didedah.
+        </p>
+      )}
+      {picked !== null && !done && (
+        <p aria-live="polite" className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          {question.explanation} Tonton semula bahagian berkaitan dan cuba lagi esok.
+        </p>
+      )}
+      {done && (
+        <p aria-live="polite" className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          {question.explanation}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export interface YouTubeVideoPlayerProps {
   video: CuratedYouTubeVideo;
@@ -303,6 +384,8 @@ export function YouTubeVideoPlayer({
             {video.focusTip}
           </p>
         </div>
+
+        <VideoQuickCheck video={video} />
 
         {!isPlaying && (
           <div className="flex flex-wrap items-center gap-2 pt-0.5">

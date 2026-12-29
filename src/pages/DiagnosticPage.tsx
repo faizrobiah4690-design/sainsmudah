@@ -18,6 +18,7 @@ import { concreteFormOrFallback } from '../lib/adaptiveLearning';
 import { balanceMcqQuestions, createSessionSeed } from '../lib/answerShuffle';
 import { playGameFeel } from '../lib/gameFeel';
 import { buildFormScopedRescuePlan, computeChapterMastery } from '../lib/mastery';
+import { matchBuiltDiagnosticAnswer } from '../lib/rescueMission';
 import type { FormLevel } from '../types/science';
 
 const UNKNOWN_SENTINEL = -1;
@@ -28,6 +29,9 @@ export function DiagnosticPage() {
   const [stage, setStage] = useState<'setup' | 'quiz' | 'result'>('setup');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [builtText, setBuiltText] = useState('');
+  const [retryIds, setRetryIds] = useState<Record<string, boolean>>({});
+  const [firstTryMissedIds, setFirstTryMissedIds] = useState<Record<string, boolean>>({});
   const [sessionSeed, setSessionSeed] = useState(() => createSessionSeed('diagnostic'));
 
   useEffect(() => {
@@ -56,20 +60,42 @@ export function DiagnosticPage() {
     setSessionSeed(createSessionSeed('diagnostic'));
     setCurrentIndex(0);
     setAnswers({});
+    setBuiltText('');
+    setRetryIds({});
+    setFirstTryMissedIds({});
     setStage('quiz');
   };
 
   const handleSelectOption = (optIdx: number) => {
     if (!activeQuestion) return;
     if (answers[activeQuestion.id] !== undefined) return;
-    playGameFeel(optIdx === activeQuestion.correctIndex ? 'correct' : 'retry');
+    const isRight = optIdx === activeQuestion.correctIndex;
+    // First wrong attempt (not "belum tahu"): hint + second attempt before reveal.
+    // Chapter still enters rescue plan because first-try evidence was missed.
+    if (!isRight && optIdx !== UNKNOWN_SENTINEL && !retryIds[activeQuestion.id]) {
+      playGameFeel('retry');
+      setRetryIds((prev) => ({ ...prev, [activeQuestion.id]: true }));
+      setFirstTryMissedIds((prev) => ({ ...prev, [activeQuestion.id]: true }));
+      setBuiltText('');
+      return;
+    }
+    playGameFeel(isRight ? 'correct' : 'retry');
     setAnswers((prev) => ({
       ...prev,
       [activeQuestion.id]: optIdx,
     }));
   };
 
+  const handleSubmitBuilt = () => {
+    if (!activeQuestion || !builtText.trim()) return;
+    const matched = matchBuiltDiagnosticAnswer(activeQuestion.options, builtText);
+    // Typed answer outside options is recorded as a misconception signal (-2),
+    // not a guess. It still gets hint + second attempt first.
+    handleSelectOption(matched >= 0 ? matched : -2);
+  };
+
   const handleNext = () => {
+    setBuiltText('');
     if (currentIndex < total - 1) {
       setCurrentIndex((i) => i + 1);
       return;
@@ -78,7 +104,7 @@ export function DiagnosticPage() {
     const missedIds = Array.from(
       new Set(
         scopedQuestions
-          .filter((q) => answers[q.id] !== q.correctIndex)
+          .filter((q) => answers[q.id] !== q.correctIndex || firstTryMissedIds[q.id])
           .map((q) => q.chapterId),
       ),
     );
@@ -104,7 +130,7 @@ export function DiagnosticPage() {
     const missedChapterIds = Array.from(
       new Set(
         scopedQuestions
-          .filter((q) => answers[q.id] !== q.correctIndex)
+          .filter((q) => answers[q.id] !== q.correctIndex || firstTryMissedIds[q.id])
           .map((q) => q.chapterId),
       ),
     );
@@ -122,7 +148,7 @@ export function DiagnosticPage() {
       missedChapterIds,
       rescue,
     };
-  }, [answers, progress.chapters, scopedQuestions, selectedForm]);
+  }, [answers, firstTryMissedIds, progress.chapters, scopedQuestions, selectedForm]);
 
   if (stage === 'setup') {
     const formOptions: Array<{ value: FormLevel | 'all'; label: string; count: number }> = [
@@ -490,6 +516,35 @@ export function DiagnosticPage() {
           <p className="mt-1 text-sm italic" style={{ color: 'var(--ink-muted)' }}>
             {activeQuestion.promptEn}
           </p>
+        )}
+
+        {!hasAnswered && retryIds[activeQuestion.id] && (
+          <div aria-live="polite" className="mt-4 rounded-2xl border p-4 text-sm" style={{ backgroundColor: 'var(--accent-gold-soft)', borderColor: 'var(--accent-gold)', color: 'var(--ink-primary)' }}>
+            <strong>Belum tepat. Cuba sekali lagi.</strong> Fikir semula konsep bab ini dan bina jawapan kamu sendiri. Jawapan belum didedah.
+          </div>
+        )}
+
+        {!hasAnswered && (
+          <div className="mt-5 rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-mint)', borderColor: 'var(--border-subtle)' }}>
+            <label htmlFor="diagnostic-built" className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+              Bina jawapan kamu dahulu
+            </label>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-secondary)' }}>Taip jawapan dengan perkataan kamu. Pilihan di bawah hanya sokongan jika kamu tersekat.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                id="diagnostic-built"
+                value={builtText}
+                onChange={(e) => setBuiltText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleSubmitBuilt(); }}
+                placeholder="Contoh: fotosintesis"
+                className="min-h-[52px] min-w-0 flex-1 rounded-2xl border px-4 text-base font-bold"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)', color: 'var(--ink-primary)' }}
+              />
+              <button type="button" onClick={handleSubmitBuilt} disabled={!builtText.trim()} className="pill-cta min-h-[52px] px-6 py-3 text-sm disabled:opacity-50">
+                Semak Jawapan Saya
+              </button>
+            </div>
+          </div>
         )}
 
         <div className="mt-5 space-y-2.5">
